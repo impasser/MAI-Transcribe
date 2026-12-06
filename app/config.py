@@ -28,6 +28,8 @@ class Settings:
     retention_days: int
     max_upload_mb: int
     session_ttl_hours: int
+    remember_days: int
+    footer_text: str
 
 
 def get_settings() -> Settings:
@@ -46,4 +48,6 @@ def get_settings() -> Settings:
         retention_days=int(os.getenv("RETENTION_DAYS", "180")),
         max_upload_mb=int(os.getenv("MAX_UPLOAD_MB", "500")),
         session_ttl_hours=int(os.getenv("SESSION_TTL_HOURS", "168")),
+        remember_days=int(os.getenv("REMEMBER_DAYS", "90")),
+        footer_text=os.getenv("FOOTER_TEXT", "").strip(),
     )

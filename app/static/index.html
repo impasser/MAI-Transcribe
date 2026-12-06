@@ -17,6 +17,10 @@
         <input id="login-username" type="text" autocomplete="username" required>
         <label for="login-password">密碼</label>
         <input id="login-password" type="password" autocomplete="current-password" required>
+        <label class="checkbox-row" style="margin-bottom: 14px;">
+          <input id="login-remember" type="checkbox" checked>
+          <span id="login-remember-label">保留 90 天登入（自動登入）</span>
+        </label>
         <button class="btn btn-block" type="submit" id="login-btn">登入</button>
       </form>
     </div>
@@ -61,7 +65,7 @@
       </div>
 
       <label class="checkbox-row">
-        <input id="opt-diarization" type="checkbox" checked>
+        <input id="opt-diarization" type="checkbox">
         <span>啟用說話者分離（區分講者 0 / 講者 1）</span>
       </label>
 
@@ -115,6 +119,8 @@
       </div>
     </div>
   </div>
+
+  <footer id="site-footer" class="site-footer hidden"></footer>
 
   <script src="/static/app.js"></script>
 </body>

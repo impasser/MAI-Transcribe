@@ -93,6 +93,23 @@ function updateQuotaUI(quota) {
   el("quota-bar").style.width = `${pct}%`;
 }
 
+async function loadSiteInfo() {
+  try {
+    const res = await fetch("/api/site-info");
+    if (!res.ok) return;
+    const info = await res.json();
+    if (info.remember_days) {
+      el("login-remember-label").textContent = `保留 ${info.remember_days} 天登入（自動登入）`;
+    }
+    if (info.footer_text) {
+      el("site-footer").textContent = info.footer_text;
+      el("site-footer").classList.remove("hidden");
+    }
+  } catch {
+    // ignore
+  }
+}
+
 async function loadSession() {
   const res = await fetch("/api/me");
   if (!res.ok) {
@@ -257,6 +274,7 @@ el("login-form").addEventListener("submit", async (e) => {
       body: JSON.stringify({
         username: el("login-username").value,
         password: el("login-password").value,
+        remember_me: el("login-remember").checked,
       }),
     });
     const data = await res.json();
@@ -271,6 +289,7 @@ el("login-form").addEventListener("submit", async (e) => {
 });
 
 initFormatPicker();
+loadSiteInfo();
 loadSession();
     }
   } finally {
@@ -287,6 +306,7 @@ el("logout-btn").addEventListener("click", async () => {
 });
 
 initFormatPicker();
+loadSiteInfo();
 loadSession();
 });
 
@@ -323,4 +343,5 @@ el("opt-export-speaker").addEventListener("change", () => {
 });
 
 initFormatPicker();
+loadSiteInfo();
 loadSession();

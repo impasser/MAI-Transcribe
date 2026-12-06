@@ -32,6 +32,7 @@ ADMIN_COOKIE = "mai_admin_session"
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=1, max_length=200)
+    remember_me: bool = True
 
 
 class CreateUserRequest(BaseModel):
@@ -101,6 +102,13 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
     async def healthz():
         return {"status": "ok", "model": settings.mai_model}
 
+    @app.get("/api/site-info")
+    async def site_info():
+        return {
+            "footer_text": settings.footer_text,
+            "remember_days": settings.remember_days,
+        }
+
     @app.post("/api/login")
     async def user_login(body: LoginRequest, request: Request, response: Response):
         ip = extract_client_ip(request)
@@ -136,17 +144,18 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             user_id=user["id"],
             reason="登入成功",
         )
+        ttl_hours = settings.remember_days * 24 if body.remember_me else settings.session_ttl_hours
         token = create_session_token(
             {"role": "user", "uid": user["id"], "sub": user["username"]},
             settings.secret_key,
-            settings.session_ttl_hours,
+            ttl_hours,
         )
         response.set_cookie(
             key=USER_COOKIE,
             value=token,
             httponly=True,
             samesite="lax",
-            max_age=settings.session_ttl_hours * 3600,
+            max_age=(ttl_hours * 3600) if body.remember_me else None,
         )
         return {"ok": True, "username": user["username"], "display_name": user["display_name"]}
 

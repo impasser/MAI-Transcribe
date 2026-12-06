@@ -31,6 +31,8 @@ def make_test_settings(tmp_path: Path) -> Settings:
         retention_days=180,
         max_upload_mb=50,
         session_ttl_hours=24,
+        remember_days=90,
+        footer_text="Test Footer",
     )
 
 
@@ -46,6 +48,10 @@ def test_hidden_admin_path_and_no_admin_link_on_user_pages(tmp_path: Path):
 
         user_js = client.get("/static/app.js").text
         assert "test-portal-path" not in user_js
+
+        site_info = client.get("/api/site-info").json()
+        assert site_info["footer_text"] == "Test Footer"
+        assert site_info["remember_days"] == 90
 
 
 def test_admin_user_management_login_logs_transcribe_and_10_exports(tmp_path: Path):

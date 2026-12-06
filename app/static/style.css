@@ -331,6 +331,13 @@ td.wrap {
   color: #a7f3d0;
 }
 
+.site-footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 16px 12px 28px;
+}
+
 @media (max-width: 640px) {
   .container { padding: 12px; }
   .options-grid { grid-template-columns: 1fr; }
