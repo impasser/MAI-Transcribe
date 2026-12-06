@@ -32,7 +32,7 @@
 | `MAX_UPLOAD_MB` | 否 | `500` | 單一檔案上傳大小上限（MB） |
 | `SESSION_TTL_HOURS` | 否 | `168` | 未勾選「記住登入」時的 Session 有效時間（小時） |
 | `REMEMBER_DAYS` | 否 | `90` | 勾選「保留登入」時的自動登入保留天數（預設 90 天） |
-| `FOOTER_TEXT` | 否 | 空字串 | 頁面底部自訂顯示文字（例如 `Lucas yu製作`），留空則不顯示 |
+| `FOOTER_TEXT` | 否 | 空字串 | 頁面底部自訂顯示文字（例如 `© 2026 My Studio`），留空則不顯示 |
 | `DB_PATH` | 否 | `/app/data/app.db` | SQLite 資料庫檔案路徑（建議掛載在持久化 Volume 內） |
 | `TEMP_DIR` | 否 | `/tmp/mai_transcribe` | 上傳影片與 FFmpeg 轉檔暫存目錄（轉錄完成後會自動清除） |
 | `PORT` | 否 | `8000` | 容器內服務監聽埠號 |
@@ -113,6 +113,8 @@ services:
       - DEFAULT_MONTHLY_QUOTA_MINUTES=60
       - RETENTION_DAYS=180
       - MAX_UPLOAD_MB=500
+      - REMEMBER_DAYS=90
+      - FOOTER_TEXT=
     volumes:
       - mai_transcribe_data:/app/data
 
