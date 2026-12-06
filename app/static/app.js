@@ -1,0 +1,304 @@
+const EXPORT_FORMATS = [
+  { id: "txt", label: "TXT" },
+  { id: "srt", label: "SRT" },
+  { id: "vtt", label: "VTT" },
+  { id: "lrc", label: "LRC" },
+  { id: "ass", label: "ASS" },
+  { id: "csv", label: "CSV" },
+  { id: "md", label: "Markdown" },
+  { id: "json", label: "JSON" },
+  { id: "html", label: "HTML" },
+  { id: "docx", label: "DOCX" },
+];
+
+let queueItems = [];
+let isProcessing = false;
+
+const el = (id) => document.getElementById(id);
+
+function fmtSec(sec) {
+  const s = Math.round(Number(sec || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m} 分 ${r} 秒` : `${r} 秒`;
+}
+
+function fmtClock(ms) {
+  const totalSec = Math.floor((ms || 0) / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+function getSelectedFormats() {
+  return Array.from(document.querySelectorAll(".fmt-check:checked")).map((c) => c.value);
+}
+
+function initFormatPicker() {
+  const picker = el("export-format-picker");
+  const defaults = new Set(["txt", "srt", "docx"]);
+  picker.innerHTML = EXPORT_FORMATS.map(
+    (f) => `<label class="checkbox-row" style="margin:0; font-size:0.88rem;">
+      <input type="checkbox" class="fmt-check" value="${f.id}" ${defaults.has(f.id) ? "checked" : ""}>
+      <span>${f.label}</span>
+    </label>`
+  ).join("");
+  el("fmt-select-all").addEventListener("click", () => {
+    document.querySelectorAll(".fmt-check").forEach((c) => (c.checked = true));
+  });
+  el("fmt-clear-all").addEventListener("click", () => {
+    document.querySelectorAll(".fmt-check").forEach((c) => (c.checked = false));
+  });
+}
+
+window.downloadSelectedZip = (logId) => {
+  const fmts = getSelectedFormats();
+  if (!fmts.length) {
+    alert("請先在上方勾選至少一種匯出格式");
+    return;
+  }
+  window.location.href = `/api/export-zip/${logId}?formats=${encodeURIComponent(fmts.join(","))}`;
+};
+
+function renderExportControls(logId) {
+  const singleBtns = EXPORT_FORMATS.map(
+    (f) => `<a class="btn btn-secondary btn-sm" href="/api/export/${logId}/${f.id}">${f.label}</a>`
+  ).join("");
+  return `<button class="btn btn-sm" type="button" onclick="downloadSelectedZip(${logId})">打包下載已選 (ZIP)</button>${singleBtns}`;
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function updateQuotaUI(quota) {
+  const used = Number(quota.used_seconds || 0);
+  const total = Number(quota.quota_seconds || 0);
+  const remain = Number(quota.remaining_seconds || 0);
+  const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 100;
+  el("quota-text").textContent = `${quota.year_month}｜已用 ${fmtSec(used)} / 上限 ${fmtSec(total)}（剩餘 ${fmtSec(remain)}）`;
+  el("quota-bar").style.width = `${pct}%`;
+}
+
+async function loadSession() {
+  const res = await fetch("/api/me");
+  if (!res.ok) {
+    el("login-view").classList.remove("hidden");
+    el("app-view").classList.add("hidden");
+    return false;
+  }
+  const data = await res.json();
+  el("login-view").classList.add("hidden");
+  el("app-view").classList.remove("hidden");
+  el("user-greeting").textContent = `歡迎，${data.display_name || data.username}（模型：${data.model}）`;
+  updateQuotaUI(data.quota);
+  await loadHistory();
+  return true;
+}
+
+async function loadHistory() {
+  const res = await fetch("/api/history");
+  if (!res.ok) return;
+  const data = await res.json();
+  const tbody = el("history-body");
+  if (!data.items.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">尚無轉錄紀錄</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.items
+    .map((item) => {
+      const statusBadge =
+        item.status === "success"
+          ? '<span class="badge badge-ok">成功</span>'
+          : `<span class="badge badge-err" title="${escapeHtml(item.error_message)}">失敗</span>`;
+      const exportCell =
+        item.status === "success"
+          ? `<div class="export-bar" style="margin-top:0;">${renderExportControls(item.id)}</div>`
+          : `<span class="muted">${escapeHtml(item.error_message || "-")}</span>`;
+      return `<tr>
+        <td>${escapeHtml(item.created_at.replace("T", " ").replace("Z", ""))}</td>
+        <td class="wrap">${escapeHtml(item.filename)}</td>
+        <td>${item.file_type === "video" ? "影片" : "音訊"}</td>
+        <td>${fmtSec(item.audio_duration_seconds)}</td>
+        <td>${(item.processing_ms / 1000).toFixed(2)} 秒</td>
+        <td>${statusBadge}</td>
+        <td class="wrap">${exportCell}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+function addFiles(files) {
+  for (const file of files) {
+    queueItems.push({
+      id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      file,
+      status: "waiting",
+      message: "排隊中",
+      result: null,
+    });
+  }
+  renderQueue();
+}
+
+function renderQueue() {
+  const section = el("queue-section");
+  const list = el("queue-list");
+  if (!queueItems.length) {
+    section.classList.add("hidden");
+    el("start-btn").disabled = true;
+    return;
+  }
+  section.classList.remove("hidden");
+  el("start-btn").disabled = isProcessing || !queueItems.some((q) => q.status === "waiting");
+
+  list.innerHTML = queueItems
+    .map((item) => {
+      let badgeClass = "badge-wait";
+      if (item.status === "running") badgeClass = "badge-run";
+      else if (item.status === "success") badgeClass = "badge-ok";
+      else if (item.status === "error") badgeClass = "badge-err";
+
+      let detailHtml = "";
+      if (item.result) {
+        const exportsHtml = renderExportControls(item.result.log_id);
+        const segsHtml = item.result.segments
+          .map(
+            (s) => `<div class="seg-line">
+              <span class="seg-time">[${fmtClock(s.start_ms)} - ${fmtClock(s.end_ms)}]</span>
+              ${s.speaker ? `<span class="seg-speaker">${escapeHtml(s.speaker)}</span>` : ""}
+              <span>${escapeHtml(s.text)}</span>
+            </div>`
+          )
+          .join("");
+        detailHtml = `
+          <div class="muted" style="margin-top:6px;">
+            長度：${fmtSec(item.result.audio_duration_seconds)} ｜ 處理耗時：${(item.result.processing_ms / 1000).toFixed(2)} 秒
+          </div>
+          <div class="export-bar">${exportsHtml}</div>
+          <div class="transcript-box">${segsHtml || '<span class="muted">（無文字內容）</span>'}</div>
+        `;
+      }
+
+      return `<div class="queue-item">
+        <div class="queue-head">
+          <strong>${escapeHtml(item.file.name)}</strong>
+          <span class="badge ${badgeClass}">${escapeHtml(item.message)}</span>
+        </div>
+        <div class="muted">${(item.file.size / (1024 * 1024)).toFixed(2)} MB</div>
+        ${detailHtml}
+      </div>`;
+    })
+    .join("");
+}
+
+async function processQueueSequentially() {
+  if (isProcessing) return;
+  isProcessing = true;
+  el("start-btn").disabled = true;
+
+  for (const item of queueItems) {
+    if (item.status !== "waiting") continue;
+    item.status = "running";
+    item.message = "上傳與 FFmpeg / AI 處理中...";
+    renderQueue();
+
+    const fd = new FormData();
+    fd.append("file", item.file);
+    fd.append("diarization", el("opt-diarization").checked ? "true" : "false");
+    fd.append("locales", el("opt-locales").value.trim());
+    fd.append("phrases", el("opt-phrases").value.trim());
+
+    try {
+      const res = await fetch("/api/transcribe", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        item.status = "error";
+        item.message = data.detail || "處理失敗";
+      } else {
+        item.status = "success";
+        item.message = "完成";
+        item.result = data;
+        if (data.quota) updateQuotaUI(data.quota);
+      }
+    } catch (err) {
+      item.status = "error";
+      item.message = `網路或連線錯誤：${err.message}`;
+    }
+    renderQueue();
+  }
+
+  isProcessing = false;
+  renderQueue();
+  await loadHistory();
+}
+
+el("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  el("login-error").classList.add("hidden");
+  el("login-btn").disabled = true;
+  try {
+    const res = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: el("login-username").value,
+        password: el("login-password").value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      el("login-error").textContent = data.detail || "登入失敗";
+      el("login-error").classList.remove("hidden");
+    } else {
+      el("login-password").value = "";
+      await initFormatPicker();
+loadSession();
+    }
+  } finally {
+    el("login-btn").disabled = false;
+  }
+});
+
+el("logout-btn").addEventListener("click", async () => {
+  await fetch("/api/logout", { method: "POST" });
+  queueItems = [];
+  await initFormatPicker();
+loadSession();
+});
+
+const dropzone = el("dropzone");
+const fileInput = el("file-input");
+
+dropzone.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", (e) => {
+  if (e.target.files.length) addFiles(e.target.files);
+  fileInput.value = "";
+});
+dropzone.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  dropzone.classList.add("dragover");
+});
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+dropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+});
+
+el("start-btn").addEventListener("click", processQueueSequentially);
+el("clear-btn").addEventListener("click", () => {
+  if (isProcessing) return;
+  queueItems = [];
+  renderQueue();
+});
+el("refresh-history-btn").addEventListener("click", loadHistory);
+
+initFormatPicker();
+loadSession();

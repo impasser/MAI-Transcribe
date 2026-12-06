@@ -1,0 +1,195 @@
+"""Automated tests for MAI-Transcribe system."""
+
+import io
+import json
+import zipfile
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.db import Database
+from app.exporters import SUPPORTED_FORMATS
+from app.main import create_app
+from app.media import MediaInfo
+
+
+def make_test_settings(tmp_path: Path) -> Settings:
+    return Settings(
+        azure_speech_endpoint="https://example.cognitiveservices.azure.com",
+        azure_speech_key="test-key",
+        azure_speech_api_version="2025-10-15",
+        mai_model="MAI-Transcribe-2.5",
+        admin_path="test-portal-path",
+        admin_username="superadmin",
+        admin_password="super-secret-password",
+        secret_key="test-hmac-secret-key",
+        db_path=tmp_path / "test.db",
+        temp_dir=tmp_path / "tmp",
+        default_monthly_quota_minutes=60,
+        retention_days=180,
+        max_upload_mb=50,
+        session_ttl_hours=24,
+    )
+
+
+def test_hidden_admin_path_and_no_admin_link_on_user_pages(tmp_path: Path):
+    app = create_app(make_test_settings(tmp_path))
+    with TestClient(app) as client:
+        assert client.get("/admin").status_code == 404
+        assert client.get("/test-portal-path").status_code == 200
+
+        user_html = client.get("/").text
+        assert "test-portal-path" not in user_html
+        assert "管理員" not in user_html
+
+        user_js = client.get("/static/app.js").text
+        assert "test-portal-path" not in user_js
+
+
+def test_admin_user_management_login_logs_transcribe_and_10_exports(tmp_path: Path):
+    app = create_app(make_test_settings(tmp_path))
+    with TestClient(app) as client:
+        # 1. Admin login
+        res = client.post(
+            "/test-portal-path/api/login",
+            json={"username": "superadmin", "password": "super-secret-password"},
+        )
+        assert res.status_code == 200
+
+        # 2. Admin creates user
+        res = client.post(
+            "/test-portal-path/api/users",
+            json={
+                "username": "alice",
+                "display_name": "Alice",
+                "password": "alice-password",
+                "monthly_quota_minutes": 10,
+                "is_active": True,
+            },
+        )
+        assert res.status_code == 200
+
+        # 3. Failed user login + successful user login
+        bad = client.post(
+            "/api/login",
+            json={"username": "alice", "password": "wrong"},
+            headers={"X-Forwarded-For": "203.0.113.9"},
+        )
+        assert bad.status_code == 401
+
+        good = client.post(
+            "/api/login",
+            json={"username": "alice", "password": "alice-password"},
+            headers={"X-Forwarded-For": "203.0.113.10"},
+        )
+        assert good.status_code == 200
+
+        # 4. Verify admin sees both login logs with IP
+        logs_res = client.get("/test-portal-path/api/login-logs")
+        assert logs_res.status_code == 200
+        logs = logs_res.json()["logs"]
+        assert len(logs) == 2
+        assert logs[0]["ip_address"] == "203.0.113.10"
+        assert logs[0]["success"] == 1
+        assert logs[1]["ip_address"] == "203.0.113.9"
+        assert logs[1]["success"] == 0
+
+        # 5. Mock FFmpeg & Azure MAI-Transcribe-2.5 and transcribe a video
+        fake_azure_result = {
+            "durationMilliseconds": 12500,
+            "combinedPhrases": [{"text": "你好，這是測試。"}],
+            "phrases": [
+                {
+                    "speaker": 0,
+                    "offsetMilliseconds": 500,
+                    "durationMilliseconds": 3200,
+                    "text": "你好，這是測試。",
+                },
+                {
+                    "speaker": 1,
+                    "offsetMilliseconds": 4000,
+                    "durationMilliseconds": 2500,
+                    "text": "收到，MAI-Transcribe-2.5 運作正常。",
+                },
+            ],
+        }
+
+        async def fake_extract(input_path: Path, output_path: Path) -> Path:
+            output_path.write_bytes(b"fake-mp3")
+            return output_path
+
+        with (
+            patch("app.main.probe_media", new=AsyncMock(return_value=MediaInfo(12.5, True, True))),
+            patch("app.main.extract_audio_mp3", new=fake_extract),
+            patch("app.main.transcribe_with_mai", new=AsyncMock(return_value=fake_azure_result)),
+        ):
+            t_res = client.post(
+                "/api/transcribe",
+                files={"file": ("demo_video.mp4", b"fake-mp4-bytes", "video/mp4")},
+                data={"diarization": "true", "locales": "zh-TW", "phrases": "MAI-Transcribe-2.5"},
+            )
+            assert t_res.status_code == 200
+            payload = t_res.json()
+            assert payload["file_type"] == "video"
+            assert payload["audio_duration_seconds"] == 12.5
+            assert payload["model"] == "MAI-Transcribe-2.5"
+            assert payload["quota"]["used_seconds"] == 12.5
+            log_id = payload["log_id"]
+
+        # 6. Verify all 10 export formats
+        for fmt in SUPPORTED_FORMATS:
+            exp_res = client.get(f"/api/export/{log_id}/{fmt}")
+            assert exp_res.status_code == 200, f"Export failed for {fmt}"
+            if fmt == "docx":
+                with zipfile.ZipFile(io.BytesIO(exp_res.content)) as zf:
+                    assert "word/document.xml" in zf.namelist()
+            elif fmt == "json":
+                assert json.loads(exp_res.content)["durationMilliseconds"] == 12500
+            else:
+                assert "你好，這是測試。" in exp_res.text
+
+        # 6b. Verify multi-select ZIP export
+        zip_res = client.get(f"/api/export-zip/{log_id}?formats=txt,srt,docx,json")
+        assert zip_res.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(zip_res.content)) as zf:
+            names = set(zf.namelist())
+            assert names == {"demo_video.txt", "demo_video.srt", "demo_video.docx", "demo_video.json"}
+
+        # 7. Verify admin usage logs include processing_ms
+        usage_res = client.get("/test-portal-path/api/usage-logs")
+        assert usage_res.status_code == 200
+        u_logs = usage_res.json()["logs"]
+        assert len(u_logs) == 1
+        assert u_logs[0]["filename"] == "demo_video.mp4"
+        assert u_logs[0]["processing_ms"] >= 0
+
+
+def test_six_month_retention_cleanup(tmp_path: Path):
+    settings = make_test_settings(tmp_path)
+    app = create_app(settings)
+    db = Database(settings.db_path)
+
+    with db.connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO login_logs (username, ip_address, user_agent, success, reason, created_at)
+            VALUES ('old_user', '1.1.1.1', 'ua', 1, 'ok', '2020-01-01T00:00:00Z')
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO usage_logs (username, filename, file_type, audio_duration_seconds, processing_ms, model, status, created_at)
+            VALUES ('old_user', 'old.mp3', 'audio', 10, 100, 'MAI-Transcribe-2.5', 'success', '2020-01-01T00:00:00Z')
+            """
+        )
+
+    with TestClient(app) as client:
+        client.post(
+            "/test-portal-path/api/login",
+            json={"username": "superadmin", "password": "super-secret-password"},
+        )
+        # Startup lifespan already purged old logs
+        assert len(client.get("/test-portal-path/api/login-logs").json()["logs"]) == 0
+        assert len(client.get("/test-portal-path/api/usage-logs").json()["logs"]) == 0

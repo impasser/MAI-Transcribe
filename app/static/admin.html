@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理後台</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="admin-login-view" class="container narrow">
+    <div class="card">
+      <h1>管理後台登入</h1>
+      <p class="muted">請輸入管理員帳號密碼。</p>
+      <div id="admin-login-error" class="alert alert-err hidden"></div>
+      <form id="admin-login-form">
+        <label for="adm-username">管理員帳號</label>
+        <input id="adm-username" type="text" autocomplete="username" required>
+        <label for="adm-password">管理員密碼</label>
+        <input id="adm-password" type="password" autocomplete="current-password" required>
+        <button class="btn btn-block" type="submit">登入後台</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="admin-app-view" class="container hidden">
+    <div class="header-bar">
+      <div>
+        <div class="brand">MAI-Transcribe 管理後台</div>
+        <div class="muted" id="admin-info"></div>
+      </div>
+      <button id="admin-logout-btn" class="btn btn-secondary btn-sm" type="button">登出</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="users" type="button">使用者與配額</button>
+      <button class="tab-btn" data-tab="usage" type="button">使用量與處理時間</button>
+      <button class="tab-btn" data-tab="logins" type="button">登入紀錄</button>
+      <button class="tab-btn" data-tab="maintenance" type="button">紀錄保留與維護</button>
+    </div>
+
+    <div id="tab-users" class="tab-panel">
+      <div class="card">
+        <h3>新增使用者</h3>
+        <div id="user-msg" class="alert hidden"></div>
+        <form id="create-user-form">
+          <div class="options-grid">
+            <div>
+              <label for="new-username">帳號</label>
+              <input id="new-username" type="text" required placeholder="例如：user01">
+            </div>
+            <div>
+              <label for="new-display">顯示名稱</label>
+              <input id="new-display" type="text" placeholder="例如：王小明">
+            </div>
+            <div>
+              <label for="new-password">登入密碼（至少 4 碼）</label>
+              <input id="new-password" type="password" required minlength="4">
+            </div>
+            <div>
+              <label for="new-quota">每月免費配額（分鐘）</label>
+              <input id="new-quota" type="number" min="0" value="60" required>
+            </div>
+          </div>
+          <button class="btn" type="submit">建立使用者</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="header-bar" style="margin-bottom: 10px;">
+          <h3 style="margin:0;">使用者列表（當月用量）</h3>
+          <button id="refresh-users-btn" class="btn btn-secondary btn-sm" type="button">重新整理</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>帳號</th>
+                <th>名稱</th>
+                <th>狀態</th>
+                <th>本月已用 / 上限</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="users-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-usage" class="tab-panel hidden">
+      <div class="card">
+        <div class="header-bar" style="margin-bottom: 10px;">
+          <h3 style="margin:0;">使用量與處理時間紀錄</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input id="filter-usage-user" type="text" placeholder="依帳號篩選" style="margin:0; width:160px;">
+            <button id="refresh-usage-btn" class="btn btn-secondary btn-sm" type="button">查詢</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>時間 (UTC)</th>
+                <th>帳號</th>
+                <th>檔案名稱</th>
+                <th>類型</th>
+                <th>音訊長度</th>
+                <th>處理耗時</th>
+                <th>模型</th>
+                <th>狀態</th>
+              </tr>
+            </thead>
+            <tbody id="usage-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-logins" class="tab-panel hidden">
+      <div class="card">
+        <div class="header-bar" style="margin-bottom: 10px;">
+          <h3 style="margin:0;">使用者登入紀錄</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input id="filter-login-user" type="text" placeholder="依帳號篩選" style="margin:0; width:160px;">
+            <button id="refresh-login-btn" class="btn btn-secondary btn-sm" type="button">查詢</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>登入時間 (UTC)</th>
+                <th>帳號</th>
+                <th>IP 位址</th>
+                <th>結果</th>
+                <th>說明</th>
+                <th>User-Agent</th>
+              </tr>
+            </thead>
+            <tbody id="login-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-maintenance" class="tab-panel hidden">
+      <div class="card">
+        <h3>紀錄保留原則（6 個月）</h3>
+        <p class="muted" id="retention-desc"></p>
+        <div id="cleanup-msg" class="alert alert-ok hidden"></div>
+        <button id="cleanup-btn" class="btn btn-secondary" type="button">立即執行過期紀錄清理</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/admin.js"></script>
+</body>
+</html>
