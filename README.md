@@ -86,6 +86,88 @@
    docker compose up -d --build
    ```
 
+### 方式 C：在 Portainer Community Edition (CE) 中部署
+
+在 Portainer CE 中使用 **Stacks（堆疊）** 部署最方便管理與更新：
+
+1. 登入 Portainer CE → 左側點 **Stacks** → 右上角點 **+ Add stack**。
+2. **Name** 填 `mai-transcribe`，**Build method** 選 **Web editor**，貼上以下內容：
+
+```yaml
+services:
+  mai-transcribe:
+    image: ghcr.io/impasser/mai-transcribe:latest
+    container_name: mai-transcribe
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - AZURE_SPEECH_ENDPOINT=https://your-resource.cognitiveservices.azure.com
+      - AZURE_SPEECH_KEY=your-azure-speech-key
+      - ADMIN_PATH=my-secret-portal
+      - ADMIN_USERNAME=admin
+      - ADMIN_PASSWORD=your-strong-password
+      - SECRET_KEY=your-random-64-char-hex-secret
+      - DEFAULT_MONTHLY_QUOTA_MINUTES=60
+      - RETENTION_DAYS=180
+      - MAX_UPLOAD_MB=500
+    volumes:
+      - mai_transcribe_data:/app/data
+
+volumes:
+  mai_transcribe_data:
+```
+
+3. 點選最下方的 **Deploy the stack** 即可自動拉取對應你主機架構（x86 / ARM）的映像檔並啟動。
+
+#### 如何加入 Portainer CE 現有的虛擬網路？
+
+假設你已經有一個現成網路（例如 `proxy-net` 或 `npm_default`，用來給 Nginx Proxy Manager / Caddy / Traefik 互通），有兩種方式可以加入：
+
+* **方法 1：直接在 Stack YAML 指定外部網路（推薦，重建容器時不會掉網）**
+  在上面的 YAML 加上 `networks` 設定（將 `proxy-net` 換成你 Portainer **Networks** 頁面裡看到的實際網路名稱）：
+  ```yaml
+  services:
+    mai-transcribe:
+      image: ghcr.io/impasser/mai-transcribe:latest
+      container_name: mai-transcribe
+      restart: unless-stopped
+      # 若完全透過同網路的反向代理轉發，可註解掉 ports 避免對外暴露 8000 埠
+      ports:
+        - "8000:8000"
+      environment:
+        - AZURE_SPEECH_ENDPOINT=https://your-resource.cognitiveservices.azure.com
+        - AZURE_SPEECH_KEY=your-azure-speech-key
+        - ADMIN_PATH=my-secret-portal
+        - ADMIN_USERNAME=admin
+        - ADMIN_PASSWORD=your-strong-password
+        - SECRET_KEY=your-random-64-char-hex-secret
+      volumes:
+        - mai_transcribe_data:/app/data
+      networks:
+        - existing_net
+
+  volumes:
+    mai_transcribe_data:
+
+  networks:
+    existing_net:
+      name: proxy-net   # 改成你 Portainer 現有網路的名稱
+      external: true
+  ```
+  > 加入同一個網路後，反向代理（例如 Nginx Proxy Manager）就可以直接轉發到 `http://mai-transcribe:8000`。
+
+* **方法 2：部署後透過 Portainer 介面手動加入**
+  1. 進入 **Containers** → 點選 `mai-transcribe`。
+  2. 往下捲動到 **Connected networks** 區塊。
+  3. 在 **Join a network** 下拉選單選擇你現有的虛擬網路 → 點選 **Join network** 即可。
+
+#### Portainer CE 補充注意事項
+
+* **私有 Package 拉取**：若 GitHub Packages 設為 Private，需先在 Portainer 左側 **Registries** → **+ Add registry** → **Custom registry** 新增 `ghcr.io`（帳號填 GitHub 使用者名稱，密碼填具備 `read:packages` 權限的 PAT）。若設為 Public 則可直接拉取。
+* **更新映像檔**：進入容器頁面點 **Recreate** 並開啟 **Re-pull image**，資料保存在 `mai_transcribe_data` Volume 中不會遺失。
+* **反向代理上傳與逾時設定**：若透過 Nginx / Caddy / Cloudflare 對外提供 HTTPS，請調大上傳限制與讀取逾時（例如 Nginx 加上 `client_max_body_size 500M;` 與 `proxy_read_timeout 600s;`），避免大型影片上傳或轉錄時中斷。
+
 ---
 
 ## 訪問位址
