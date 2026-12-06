@@ -245,3 +245,23 @@ def test_single_speaker_word_timestamps_split():
     assert segs[1].start_ms == 5000
     assert segs[1].end_ms == 8500
 
+
+def test_combined_phrases_multiline_proportional_timing():
+    from app.exporters import extract_segments
+
+    result = {
+        "durationMilliseconds": 10000,
+        "combinedPhrases": [
+            {"text": "第一句測試。\n第二句也來測試一下。"}
+        ],
+    }
+    segs = extract_segments(result, include_speaker=False)
+    assert len(segs) == 2
+    assert segs[0].text == "第一句測試。"
+    assert segs[0].start_ms == 0
+    assert 0 < segs[0].end_ms < 10000
+    assert segs[1].text == "第二句也來測試一下。"
+    assert segs[1].start_ms == segs[0].end_ms
+    assert segs[1].end_ms == 10000
+
+

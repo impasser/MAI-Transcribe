@@ -100,8 +100,68 @@ def _split_words_into_segments(
     return segments
 
 
+def _split_text_into_lines(text: str, max_chars: int = 26) -> list[str]:
+    """Split a block of text into subtitle-sized lines by newlines and punctuation."""
+    raw_lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    result: list[str] = []
+    for ln in raw_lines:
+        if len(ln) <= max_chars:
+            result.append(ln)
+            continue
+        buf = ""
+        for ch in ln:
+            buf += ch
+            if ch in _SENTENCE_END or (ch in _CLAUSE_BREAK and len(buf) >= 12) or len(buf) >= max_chars:
+                if buf.strip():
+                    result.append(buf.strip())
+                buf = ""
+        if buf.strip():
+            result.append(buf.strip())
+    return result
+
+
+def _split_text_proportionally(
+    text: str,
+    start_ms: int,
+    end_ms: int,
+    speaker: str,
+    start_index: int,
+) -> list[Segment]:
+    """Distribute [start_ms, end_ms] proportionally across lines when word timestamps are absent."""
+    lines = _split_text_into_lines(text)
+    if not lines:
+        return []
+    if len(lines) == 1:
+        return [Segment(index=start_index, speaker=speaker, start_ms=start_ms, end_ms=end_ms, text=lines[0])]
+
+    total_dur = max(0, end_ms - start_ms)
+    weights = [max(1, len(ln)) for ln in lines]
+    total_weight = sum(weights)
+
+    segments: list[Segment] = []
+    cur_start = start_ms
+    acc_weight = 0
+    for idx, (ln, w) in enumerate(zip(lines, weights)):
+        acc_weight += w
+        if idx == len(lines) - 1:
+            cur_end = end_ms
+        else:
+            cur_end = start_ms + int(round(total_dur * (acc_weight / total_weight)))
+        segments.append(
+            Segment(
+                index=start_index + idx,
+                speaker=speaker,
+                start_ms=cur_start,
+                end_ms=max(cur_start, cur_end),
+                text=ln,
+            )
+        )
+        cur_start = max(cur_start, cur_end)
+    return segments
+
+
 def extract_segments(result: dict[str, Any], include_speaker: bool = True) -> list[Segment]:
-    """Normalize Azure MAI-Transcribe JSON into timed segments, splitting long phrases by word timestamps."""
+    """Normalize Azure MAI-Transcribe JSON into timed segments, splitting long phrases by word timestamps or lines."""
     phrases = result.get("phrases") or []
     segments: list[Segment] = []
     for p in phrases:
@@ -113,6 +173,7 @@ def extract_segments(result: dict[str, Any], include_speaker: bool = True) -> li
         words = p.get("words") or []
         start_ms = int(p.get("offsetMilliseconds") or 0)
         dur_ms = int(p.get("durationMilliseconds") or 0)
+        end_ms = max(start_ms, start_ms + dur_ms)
 
         if words and (len(text) > 24 or dur_ms > 6000):
             split_segs = _split_words_into_segments(words, speaker=speaker, start_index=len(segments) + 1)
@@ -120,7 +181,12 @@ def extract_segments(result: dict[str, Any], include_speaker: bool = True) -> li
                 segments.extend(split_segs)
                 continue
 
-        end_ms = max(start_ms, start_ms + dur_ms)
+        if "\n" in text or len(text) > 26 or dur_ms > 6000:
+            split_segs = _split_text_proportionally(text, start_ms, end_ms, speaker=speaker, start_index=len(segments) + 1)
+            if split_segs:
+                segments.extend(split_segs)
+                continue
+
         segments.append(Segment(index=len(segments) + 1, speaker=speaker, start_ms=start_ms, end_ms=end_ms, text=text))
 
     if not segments:
@@ -128,7 +194,7 @@ def extract_segments(result: dict[str, Any], include_speaker: bool = True) -> li
         full_text = "\n".join((c.get("text") or "").strip() for c in combined if (c.get("text") or "").strip())
         if full_text:
             total_ms = int(result.get("durationMilliseconds") or 0)
-            segments.append(Segment(index=1, speaker="", start_ms=0, end_ms=total_ms, text=full_text))
+            segments = _split_text_proportionally(full_text, 0, total_ms, speaker="", start_index=1)
     return segments
 
 
