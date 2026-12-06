@@ -69,9 +69,9 @@
         <span>啟用說話者分離（區分講者 0 / 講者 1）</span>
       </label>
 
-      <label class="checkbox-row">
-        <input id="opt-export-speaker" type="checkbox">
-        <span>匯出檔案包含講者標記（若做純影片字幕建議取消勾選）</span>
+      <label class="checkbox-row" id="opt-export-speaker-row">
+        <input id="opt-export-speaker" type="checkbox" disabled>
+        <span>匯出檔案包含講者標記（需先啟用上方說話者分離）</span>
       </label>
 
       <div style="margin-bottom: 14px;">
@@ -99,7 +99,10 @@
     <div class="card">
       <div class="header-bar" style="margin-bottom: 10px;">
         <h3 style="margin:0;">近期轉錄紀錄</h3>
-        <button id="refresh-history-btn" class="btn btn-secondary btn-sm" type="button">重新整理</button>
+        <div style="display:flex; gap:8px;">
+          <button id="refresh-history-btn" class="btn btn-secondary btn-sm" type="button">重新整理</button>
+          <button id="clear-history-btn" class="btn btn-danger btn-sm" type="button">清理紀錄</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>

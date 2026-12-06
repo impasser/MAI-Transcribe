@@ -176,6 +176,16 @@ def test_admin_user_management_login_logs_transcribe_and_10_exports(tmp_path: Pa
         assert u_logs[0]["filename"] == "demo_video.mp4"
         assert u_logs[0]["processing_ms"] >= 0
 
+        # 8. User clears own history; user view is empty, but admin audit log & quota remain intact
+        assert len(client.get("/api/history").json()["items"]) == 1
+        clr = client.delete("/api/history")
+        assert clr.status_code == 200
+        assert clr.json()["cleared"] == 1
+        assert len(client.get("/api/history").json()["items"]) == 0
+        assert client.get(f"/api/export/{log_id}/txt").status_code == 400
+        assert len(client.get("/test-portal-path/api/usage-logs").json()["logs"]) == 1
+        assert client.get("/api/me").json()["quota"]["used_seconds"] == 12.5
+
 
 def test_six_month_retention_cleanup(tmp_path: Path):
     settings = make_test_settings(tmp_path)

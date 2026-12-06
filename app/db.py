@@ -71,6 +71,7 @@ class Database:
                     status TEXT NOT NULL,
                     error_message TEXT NOT NULL DEFAULT '',
                     result_json TEXT NOT NULL DEFAULT '',
+                    user_hidden INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
                 );
@@ -94,6 +95,9 @@ class Database:
                 CREATE INDEX IF NOT EXISTS idx_login_logs_user_id ON login_logs(user_id, created_at DESC);
                 """
             )
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(usage_logs)").fetchall()}
+            if "user_hidden" not in cols:
+                conn.execute("ALTER TABLE usage_logs ADD COLUMN user_hidden INTEGER NOT NULL DEFAULT 0;")
 
     def create_user(
         self,
@@ -326,6 +330,7 @@ class Database:
         username: Optional[str] = None,
         limit: int = 100,
         include_result: bool = False,
+        include_hidden: bool = True,
     ) -> list[dict[str, Any]]:
         cols = (
             "id, user_id, username, filename, file_type, audio_duration_seconds, "
@@ -338,6 +343,8 @@ class Database:
         if user_id is not None:
             query += " AND user_id = ?"
             params.append(user_id)
+        if not include_hidden:
+            query += " AND user_hidden = 0"
         if username:
             query += " AND username LIKE ?"
             params.append(f"%{username.strip()}%")
@@ -346,6 +353,19 @@ class Database:
         with self.connect() as conn:
             rows = conn.execute(query, params).fetchall()
             return [dict(r) for r in rows]
+
+    def clear_user_history(self, user_id: int) -> int:
+        """Hide usage logs from user view and clear stored transcript payloads while keeping admin audit logs."""
+        with self.connect() as conn:
+            cur = conn.execute(
+                """
+                UPDATE usage_logs
+                SET user_hidden = 1, result_json = ''
+                WHERE user_id = ? AND user_hidden = 0
+                """,
+                (user_id,),
+            )
+            return cur.rowcount
 
     def get_usage_log_by_id(self, log_id: int) -> Optional[dict[str, Any]]:
         with self.connect() as conn:

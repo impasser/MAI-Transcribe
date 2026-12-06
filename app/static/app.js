@@ -283,11 +283,38 @@ el("login-form").addEventListener("submit", async (e) => {
       el("login-error").classList.remove("hidden");
     } else {
       el("login-password").value = "";
-      await el("opt-export-speaker").addEventListener("change", () => {
+      await function syncSpeakerOptions() {
+  const diar = el("opt-diarization");
+  const exp = el("opt-export-speaker");
+  const row = el("opt-export-speaker-row");
+  if (!diar.checked) {
+    exp.checked = false;
+    exp.disabled = true;
+    row.classList.add("disabled");
+  } else {
+    exp.disabled = false;
+    row.classList.remove("disabled");
+  }
+}
+
+el("opt-diarization").addEventListener("change", () => {
+  syncSpeakerOptions();
   renderQueue();
   loadHistory();
 });
 
+el("opt-export-speaker").addEventListener("change", () => {
+  renderQueue();
+  loadHistory();
+});
+
+el("clear-history-btn").addEventListener("click", async () => {
+  if (!confirm("確定要清理您的近期轉錄紀錄與暫存文字嗎？（當月已用配額不受影響）")) return;
+  const res = await fetch("/api/history", { method: "DELETE" });
+  if (res.ok) await loadHistory();
+});
+
+syncSpeakerOptions();
 initFormatPicker();
 loadSiteInfo();
 loadSession();
@@ -300,11 +327,38 @@ loadSession();
 el("logout-btn").addEventListener("click", async () => {
   await fetch("/api/logout", { method: "POST" });
   queueItems = [];
-  await el("opt-export-speaker").addEventListener("change", () => {
+  await function syncSpeakerOptions() {
+  const diar = el("opt-diarization");
+  const exp = el("opt-export-speaker");
+  const row = el("opt-export-speaker-row");
+  if (!diar.checked) {
+    exp.checked = false;
+    exp.disabled = true;
+    row.classList.add("disabled");
+  } else {
+    exp.disabled = false;
+    row.classList.remove("disabled");
+  }
+}
+
+el("opt-diarization").addEventListener("change", () => {
+  syncSpeakerOptions();
   renderQueue();
   loadHistory();
 });
 
+el("opt-export-speaker").addEventListener("change", () => {
+  renderQueue();
+  loadHistory();
+});
+
+el("clear-history-btn").addEventListener("click", async () => {
+  if (!confirm("確定要清理您的近期轉錄紀錄與暫存文字嗎？（當月已用配額不受影響）")) return;
+  const res = await fetch("/api/history", { method: "DELETE" });
+  if (res.ok) await loadHistory();
+});
+
+syncSpeakerOptions();
 initFormatPicker();
 loadSiteInfo();
 loadSession();
@@ -337,11 +391,38 @@ el("clear-btn").addEventListener("click", () => {
 });
 el("refresh-history-btn").addEventListener("click", loadHistory);
 
+function syncSpeakerOptions() {
+  const diar = el("opt-diarization");
+  const exp = el("opt-export-speaker");
+  const row = el("opt-export-speaker-row");
+  if (!diar.checked) {
+    exp.checked = false;
+    exp.disabled = true;
+    row.classList.add("disabled");
+  } else {
+    exp.disabled = false;
+    row.classList.remove("disabled");
+  }
+}
+
+el("opt-diarization").addEventListener("change", () => {
+  syncSpeakerOptions();
+  renderQueue();
+  loadHistory();
+});
+
 el("opt-export-speaker").addEventListener("change", () => {
   renderQueue();
   loadHistory();
 });
 
+el("clear-history-btn").addEventListener("click", async () => {
+  if (!confirm("確定要清理您的近期轉錄紀錄與暫存文字嗎？（當月已用配額不受影響）")) return;
+  const res = await fetch("/api/history", { method: "DELETE" });
+  if (res.ok) await loadHistory();
+});
+
+syncSpeakerOptions();
 initFormatPicker();
 loadSiteInfo();
 loadSession();

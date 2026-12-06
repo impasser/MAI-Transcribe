@@ -178,8 +178,13 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/history")
     async def user_history(user: dict = Depends(require_user)):
-        rows = db.get_usage_logs(user_id=user["id"], limit=50, include_result=False)
+        rows = db.get_usage_logs(user_id=user["id"], limit=50, include_result=False, include_hidden=False)
         return {"items": rows}
+
+    @app.delete("/api/history")
+    async def clear_user_history(user: dict = Depends(require_user)):
+        cleared = db.clear_user_history(user["id"])
+        return {"ok": True, "cleared": cleared}
 
     @app.post("/api/transcribe")
     async def transcribe_file(
