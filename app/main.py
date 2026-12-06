@@ -100,7 +100,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/healthz")
     async def healthz():
-        return {"status": "ok", "model": settings.mai_model}
+        return {"status": "ok"}
 
     @app.get("/api/site-info")
     async def site_info():
@@ -171,7 +171,6 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             "id": user["id"],
             "username": user["username"],
             "display_name": user["display_name"],
-            "model": settings.mai_model,
             "quota": quota,
             "export_formats": list(SUPPORTED_FORMATS.keys()),
         }
@@ -179,6 +178,8 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
     @app.get("/api/history")
     async def user_history(user: dict = Depends(require_user)):
         rows = db.get_usage_logs(user_id=user["id"], limit=50, include_result=False, include_hidden=False)
+        for r in rows:
+            r.pop("model", None)
         return {"items": rows}
 
     @app.delete("/api/history")
@@ -282,7 +283,6 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
                 "file_type": file_type,
                 "audio_duration_seconds": round(audio_duration, 2),
                 "processing_ms": processing_ms,
-                "model": settings.mai_model,
                 "quota": db.get_user_quota_status(user["id"], ym),
                 "segments": segments,
             }
@@ -317,7 +317,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
                 status="failed",
                 error_message=str(exc),
             )
-            raise HTTPException(status_code=502, detail=str(exc))
+            raise HTTPException(status_code=502, detail="語音轉錄處理失敗，請稍後再試或聯絡管理員。")
         finally:
             shutil.rmtree(job_dir, ignore_errors=True)
 

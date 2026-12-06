@@ -45,9 +45,12 @@ def test_hidden_admin_path_and_no_admin_link_on_user_pages(tmp_path: Path):
         user_html = client.get("/").text
         assert "test-portal-path" not in user_html
         assert "管理員" not in user_html
+        assert "MAI-Transcribe" not in user_html
+        assert "Azure" not in user_html
 
         user_js = client.get("/static/app.js").text
         assert "test-portal-path" not in user_js
+        assert "MAI-Transcribe" not in user_js
 
         site_info = client.get("/api/site-info").json()
         assert site_info["footer_text"] == "Test Footer"
@@ -140,7 +143,7 @@ def test_admin_user_management_login_logs_transcribe_and_10_exports(tmp_path: Pa
             payload = t_res.json()
             assert payload["file_type"] == "video"
             assert payload["audio_duration_seconds"] == 12.5
-            assert payload["model"] == "MAI-Transcribe-2.5"
+            assert "model" not in payload
             assert payload["quota"]["used_seconds"] == 12.5
             log_id = payload["log_id"]
 
@@ -174,6 +177,7 @@ def test_admin_user_management_login_logs_transcribe_and_10_exports(tmp_path: Pa
         u_logs = usage_res.json()["logs"]
         assert len(u_logs) == 1
         assert u_logs[0]["filename"] == "demo_video.mp4"
+        assert u_logs[0]["model"] == "MAI-Transcribe-2.5"
         assert u_logs[0]["processing_ms"] >= 0
 
         # 8. User clears own history; user view is empty, but admin audit log & quota remain intact

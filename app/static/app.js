@@ -136,7 +136,7 @@ async function loadSession() {
   const data = await res.json();
   el("login-view").classList.add("hidden");
   el("app-view").classList.remove("hidden");
-  el("user-greeting").textContent = `歡迎，${data.display_name || data.username}（模型：${data.model}）`;
+  el("user-greeting").textContent = `歡迎，${data.display_name || data.username}`;
   updateQuotaUI(data.quota);
   await loadHistory();
   return true;
@@ -274,7 +274,7 @@ async function processQueueSequentially() {
   for (const item of queueItems) {
     if (item.status !== "waiting") continue;
     item.status = "running";
-    item.message = "上傳與 FFmpeg / AI 處理中...";
+    item.message = "上傳與語音處理中...";
     renderQueue();
 
     const fd = new FormData();
