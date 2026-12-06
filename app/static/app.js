@@ -159,7 +159,19 @@ async function loadHistory() {
 }
 
 function addFiles(files) {
+  let skipped = 0;
   for (const file of files) {
+    const exists = queueItems.some(
+      (q) =>
+        q.status !== "error" &&
+        q.file.name === file.name &&
+        q.file.size === file.size &&
+        q.file.lastModified === file.lastModified
+    );
+    if (exists) {
+      skipped += 1;
+      continue;
+    }
     queueItems.push({
       id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
       file,
@@ -168,8 +180,16 @@ function addFiles(files) {
       result: null,
     });
   }
+  if (skipped > 0) {
+    alert(`已自動略過 ${skipped} 個重複的檔案。`);
+  }
   renderQueue();
 }
+
+window.removeQueueItem = (itemId) => {
+  queueItems = queueItems.filter((q) => !(q.id === itemId && q.status !== "running"));
+  renderQueue();
+};
 
 function renderQueue() {
   const section = el("queue-section");
@@ -210,10 +230,18 @@ function renderQueue() {
         `;
       }
 
+      const removeBtn =
+        item.status !== "running"
+          ? `<button class="btn btn-secondary btn-sm" type="button" onclick="removeQueueItem('${item.id}')">移除</button>`
+          : "";
+
       return `<div class="queue-item">
         <div class="queue-head">
           <strong>${escapeHtml(item.file.name)}</strong>
-          <span class="badge ${badgeClass}">${escapeHtml(item.message)}</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="badge ${badgeClass}">${escapeHtml(item.message)}</span>
+            ${removeBtn}
+          </div>
         </div>
         <div class="muted">${(item.file.size / (1024 * 1024)).toFixed(2)} MB</div>
         ${detailHtml}
