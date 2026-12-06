@@ -53,18 +53,25 @@ function initFormatPicker() {
   });
 }
 
+function includeSpeakerInExport() {
+  const box = el("opt-export-speaker");
+  return box ? box.checked : true;
+}
+
 window.downloadSelectedZip = (logId) => {
   const fmts = getSelectedFormats();
   if (!fmts.length) {
     alert("請先在上方勾選至少一種匯出格式");
     return;
   }
-  window.location.href = `/api/export-zip/${logId}?formats=${encodeURIComponent(fmts.join(","))}`;
+  const inc = includeSpeakerInExport() ? "true" : "false";
+  window.location.href = `/api/export-zip/${logId}?formats=${encodeURIComponent(fmts.join(","))}&include_speaker=${inc}`;
 };
 
 function renderExportControls(logId) {
+  const inc = includeSpeakerInExport() ? "true" : "false";
   const singleBtns = EXPORT_FORMATS.map(
-    (f) => `<a class="btn btn-secondary btn-sm" href="/api/export/${logId}/${f.id}">${f.label}</a>`
+    (f) => `<a class="btn btn-secondary btn-sm" href="/api/export/${logId}/${f.id}?include_speaker=${inc}">${f.label}</a>`
   ).join("");
   return `<button class="btn btn-sm" type="button" onclick="downloadSelectedZip(${logId})">打包下載已選 (ZIP)</button>${singleBtns}`;
 }
@@ -258,7 +265,12 @@ el("login-form").addEventListener("submit", async (e) => {
       el("login-error").classList.remove("hidden");
     } else {
       el("login-password").value = "";
-      await initFormatPicker();
+      await el("opt-export-speaker").addEventListener("change", () => {
+  renderQueue();
+  loadHistory();
+});
+
+initFormatPicker();
 loadSession();
     }
   } finally {
@@ -269,7 +281,12 @@ loadSession();
 el("logout-btn").addEventListener("click", async () => {
   await fetch("/api/logout", { method: "POST" });
   queueItems = [];
-  await initFormatPicker();
+  await el("opt-export-speaker").addEventListener("change", () => {
+  renderQueue();
+  loadHistory();
+});
+
+initFormatPicker();
 loadSession();
 });
 
@@ -299,6 +316,11 @@ el("clear-btn").addEventListener("click", () => {
   renderQueue();
 });
 el("refresh-history-btn").addEventListener("click", loadHistory);
+
+el("opt-export-speaker").addEventListener("change", () => {
+  renderQueue();
+  loadHistory();
+});
 
 initFormatPicker();
 loadSession();

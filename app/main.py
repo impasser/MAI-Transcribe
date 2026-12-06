@@ -306,7 +306,12 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             shutil.rmtree(job_dir, ignore_errors=True)
 
     @app.get("/api/export/{log_id}/{fmt}")
-    async def export_transcription(log_id: int, fmt: str, user: dict = Depends(require_user)):
+    async def export_transcription(
+        log_id: int,
+        fmt: str,
+        include_speaker: bool = True,
+        user: dict = Depends(require_user),
+    ):
         row = db.get_usage_log_by_id(log_id)
         if not row or row["user_id"] != user["id"]:
             raise HTTPException(status_code=404, detail="找不到轉錄紀錄")
@@ -316,7 +321,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
         result = json.loads(row["result_json"])
         base_name = Path(row["filename"]).stem or "transcript"
         try:
-            content, mime, ext = render_export(result, fmt, title=base_name)
+            content, mime, ext = render_export(result, fmt, title=base_name, include_speaker=include_speaker)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
@@ -328,7 +333,12 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
         )
 
     @app.get("/api/export-zip/{log_id}")
-    async def export_transcription_zip(log_id: int, formats: str = "txt,srt", user: dict = Depends(require_user)):
+    async def export_transcription_zip(
+        log_id: int,
+        formats: str = "txt,srt",
+        include_speaker: bool = True,
+        user: dict = Depends(require_user),
+    ):
         row = db.get_usage_log_by_id(log_id)
         if not row or row["user_id"] != user["id"]:
             raise HTTPException(status_code=404, detail="找不到轉錄紀錄")
@@ -339,7 +349,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
         base_name = Path(row["filename"]).stem or "transcript"
         fmt_list = [f.strip() for f in formats.split(",") if f.strip()]
         try:
-            zip_bytes = render_export_zip(result, fmt_list, title=base_name)
+            zip_bytes = render_export_zip(result, fmt_list, title=base_name, include_speaker=include_speaker)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 

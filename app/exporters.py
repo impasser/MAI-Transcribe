@@ -33,20 +33,95 @@ class Segment:
     text: str
 
 
-def extract_segments(result: dict[str, Any]) -> list[Segment]:
-    """Normalize Azure MAI-Transcribe JSON into timed segments."""
+_SENTENCE_END = set("。！？!?；;")
+_CLAUSE_BREAK = set("，,、：:")
+
+
+def _split_words_into_segments(
+    words: list[dict[str, Any]],
+    speaker: str,
+    start_index: int,
+    max_chars: int = 24,
+    max_duration_ms: int = 6000,
+) -> list[Segment]:
+    """Split word-level timestamps into natural subtitle-sized segments."""
+    segments: list[Segment] = []
+    buf_words: list[str] = []
+    seg_start_ms: int | None = None
+    seg_end_ms = 0
+    char_count = 0
+
+    def flush() -> None:
+        nonlocal buf_words, seg_start_ms, seg_end_ms, char_count
+        text = "".join(buf_words).strip()
+        if text and seg_start_ms is not None:
+            segments.append(
+                Segment(
+                    index=start_index + len(segments),
+                    speaker=speaker,
+                    start_ms=seg_start_ms,
+                    end_ms=max(seg_start_ms, seg_end_ms),
+                    text=text,
+                )
+            )
+        buf_words = []
+        seg_start_ms = None
+        seg_end_ms = 0
+        char_count = 0
+
+    for w in words:
+        w_text = w.get("text") or ""
+        if not w_text:
+            continue
+        w_start = int(w.get("offsetMilliseconds") or 0)
+        w_dur = int(w.get("durationMilliseconds") or 0)
+        w_end = max(w_start, w_start + w_dur)
+
+        if seg_start_ms is None:
+            seg_start_ms = w_start
+
+        # Add space between Latin/alphanumeric tokens if needed
+        if buf_words and buf_words[-1][-1].isascii() and buf_words[-1][-1].isalnum() and w_text[0].isascii() and w_text[0].isalnum():
+            buf_words.append(" ")
+            char_count += 1
+
+        buf_words.append(w_text)
+        char_count += len(w_text)
+        seg_end_ms = w_end
+
+        last_ch = w_text[-1]
+        elapsed = seg_end_ms - seg_start_ms
+        if last_ch in _SENTENCE_END:
+            flush()
+        elif (last_ch in _CLAUSE_BREAK and char_count >= 12) or char_count >= max_chars or elapsed >= max_duration_ms:
+            flush()
+
+    flush()
+    return segments
+
+
+def extract_segments(result: dict[str, Any], include_speaker: bool = True) -> list[Segment]:
+    """Normalize Azure MAI-Transcribe JSON into timed segments, splitting long phrases by word timestamps."""
     phrases = result.get("phrases") or []
     segments: list[Segment] = []
-    for idx, p in enumerate(phrases, start=1):
+    for p in phrases:
         text = (p.get("text") or "").strip()
         if not text:
             continue
+        speaker_val = p.get("speaker")
+        speaker = f"講者 {speaker_val}" if (include_speaker and speaker_val is not None) else ""
+        words = p.get("words") or []
         start_ms = int(p.get("offsetMilliseconds") or 0)
         dur_ms = int(p.get("durationMilliseconds") or 0)
+
+        if words and (len(text) > 24 or dur_ms > 6000):
+            split_segs = _split_words_into_segments(words, speaker=speaker, start_index=len(segments) + 1)
+            if split_segs:
+                segments.extend(split_segs)
+                continue
+
         end_ms = max(start_ms, start_ms + dur_ms)
-        speaker_val = p.get("speaker")
-        speaker = f"講者 {speaker_val}" if speaker_val is not None else ""
-        segments.append(Segment(index=idx, speaker=speaker, start_ms=start_ms, end_ms=end_ms, text=text))
+        segments.append(Segment(index=len(segments) + 1, speaker=speaker, start_ms=start_ms, end_ms=end_ms, text=text))
 
     if not segments:
         combined = result.get("combinedPhrases") or []
@@ -139,14 +214,19 @@ def _build_docx(title: str, segments: list[Segment]) -> bytes:
     return buf.getvalue()
 
 
-def render_export(result: dict[str, Any], fmt: str, title: str = "Transcript") -> tuple[bytes, str, str]:
+def render_export(
+    result: dict[str, Any],
+    fmt: str,
+    title: str = "Transcript",
+    include_speaker: bool = True,
+) -> tuple[bytes, str, str]:
     """Render transcription result into the requested format. Returns (bytes, mime_type, ext)."""
     fmt = fmt.lower().strip()
     if fmt not in SUPPORTED_FORMATS:
         raise ValueError(f"不支援的匯出格式: {fmt}")
 
     mime, ext = SUPPORTED_FORMATS[fmt]
-    segments = extract_segments(result)
+    segments = extract_segments(result, include_speaker=include_speaker)
 
     if fmt == "json":
         return json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8"), mime, ext
@@ -258,7 +338,12 @@ th,td{{padding:.6rem .75rem;border-bottom:1px solid #e5e7eb;text-align:left;vert
     raise ValueError(f"不支援的匯出格式: {fmt}")
 
 
-def render_export_zip(result: dict[str, Any], formats: list[str], title: str = "Transcript") -> bytes:
+def render_export_zip(
+    result: dict[str, Any],
+    formats: list[str],
+    title: str = "Transcript",
+    include_speaker: bool = True,
+) -> bytes:
     """Bundle multiple selected export formats into a single ZIP archive."""
     clean_formats = []
     seen = set()
@@ -276,7 +361,7 @@ def render_export_zip(result: dict[str, Any], formats: list[str], title: str = "
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for fmt in clean_formats:
-            content, _, ext = render_export(result, fmt, title=title)
+            content, _, ext = render_export(result, fmt, title=title, include_speaker=include_speaker)
             zf.writestr(f"{title}.{ext}", content)
     return buf.getvalue()
 

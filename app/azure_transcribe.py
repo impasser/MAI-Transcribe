@@ -31,6 +31,9 @@ async def transcribe_with_mai(
         "diarization": {
             "enabled": diarization,
         },
+        "modelOptions": {
+            "timestamps": "word",
+        },
     }
     if locales:
         definition["locales"] = locales

@@ -150,12 +150,17 @@ def test_admin_user_management_login_logs_transcribe_and_10_exports(tmp_path: Pa
             else:
                 assert "你好，這是測試。" in exp_res.text
 
-        # 6b. Verify multi-select ZIP export
+        # 6b. Verify multi-select ZIP export & include_speaker=false
         zip_res = client.get(f"/api/export-zip/{log_id}?formats=txt,srt,docx,json")
         assert zip_res.status_code == 200
         with zipfile.ZipFile(io.BytesIO(zip_res.content)) as zf:
             names = set(zf.namelist())
             assert names == {"demo_video.txt", "demo_video.srt", "demo_video.docx", "demo_video.json"}
+
+        clean_vtt = client.get(f"/api/export/{log_id}/vtt?include_speaker=false")
+        assert clean_vtt.status_code == 200
+        assert "講者" not in clean_vtt.text
+        assert "你好，這是測試。" in clean_vtt.text
 
         # 7. Verify admin usage logs include processing_ms
         usage_res = client.get("/test-portal-path/api/usage-logs")
@@ -193,3 +198,34 @@ def test_six_month_retention_cleanup(tmp_path: Path):
         # Startup lifespan already purged old logs
         assert len(client.get("/test-portal-path/api/login-logs").json()["logs"]) == 0
         assert len(client.get("/test-portal-path/api/usage-logs").json()["logs"]) == 0
+
+
+def test_single_speaker_word_timestamps_split():
+    from app.exporters import extract_segments
+
+    long_phrase_result = {
+        "durationMilliseconds": 15000,
+        "phrases": [
+            {
+                "offsetMilliseconds": 500,
+                "durationMilliseconds": 14000,
+                "text": "大家好，歡迎來到今天的課程。我們今天要介紹語音轉文字！",
+                "words": [
+                    {"text": "大家好，", "offsetMilliseconds": 500, "durationMilliseconds": 1000},
+                    {"text": "歡迎來到", "offsetMilliseconds": 1600, "durationMilliseconds": 1200},
+                    {"text": "今天的課程。", "offsetMilliseconds": 2900, "durationMilliseconds": 1500},
+                    {"text": "我們今天要", "offsetMilliseconds": 5000, "durationMilliseconds": 1400},
+                    {"text": "介紹語音轉文字！", "offsetMilliseconds": 6500, "durationMilliseconds": 2000},
+                ],
+            }
+        ],
+    }
+    segs = extract_segments(long_phrase_result, include_speaker=False)
+    assert len(segs) == 2
+    assert segs[0].text == "大家好，歡迎來到今天的課程。"
+    assert segs[0].start_ms == 500
+    assert segs[0].end_ms == 4400
+    assert segs[1].text == "我們今天要介紹語音轉文字！"
+    assert segs[1].start_ms == 5000
+    assert segs[1].end_ms == 8500
+
