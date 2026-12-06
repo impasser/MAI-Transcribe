@@ -27,12 +27,12 @@ async def transcribe_with_mai(
         "enhancedMode": {
             "enabled": True,
             "model": model,
+            "modelOptions": {
+                "timestamps": "word",
+            },
         },
         "diarization": {
             "enabled": diarization,
-        },
-        "modelOptions": {
-            "timestamps": "word",
         },
     }
     if locales:
