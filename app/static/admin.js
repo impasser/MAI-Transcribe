@@ -1,6 +1,22 @@
 const ADMIN_BASE = window.location.pathname.replace(/\/+$/, "");
 const el = (id) => document.getElementById(id);
 
+function fmtUtc8(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
 function escapeHtml(str) {
   return String(str || "")
     .replaceAll("&", "&amp;")
@@ -127,7 +143,7 @@ async function loadUsageLogs() {
           ? '<span class="badge badge-ok">成功</span>'
           : `<span class="badge badge-err" title="${escapeHtml(r.error_message)}">失敗</span>`;
       return `<tr>
-        <td>${escapeHtml(r.created_at.replace("T", " ").replace("Z", ""))}</td>
+        <td>${escapeHtml(fmtUtc8(r.created_at))}</td>
         <td><strong>${escapeHtml(r.username)}</strong></td>
         <td class="wrap">${escapeHtml(r.filename)}</td>
         <td>${r.file_type === "video" ? "影片" : "音訊"}</td>
@@ -157,7 +173,7 @@ async function loadLoginLogs() {
         ? '<span class="badge badge-ok">成功</span>'
         : '<span class="badge badge-err">失敗</span>';
       return `<tr>
-        <td>${escapeHtml(r.created_at.replace("T", " ").replace("Z", ""))}</td>
+        <td>${escapeHtml(fmtUtc8(r.created_at))}</td>
         <td><strong>${escapeHtml(r.username)}</strong></td>
         <td>${escapeHtml(r.ip_address)}</td>
         <td>${badge}</td>

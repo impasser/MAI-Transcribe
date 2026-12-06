@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.auth import create_session_token, extract_client_ip, verify_password, verify_session_token
-from app.azure_transcribe import transcribe_with_mai
+from app.azure_transcribe import convert_chinese_script, transcribe_with_mai
 from app.config import Settings, get_settings
 from app.db import Database, current_year_month
 from app.exporters import SUPPORTED_FORMATS, extract_segments, render_export, render_export_zip
@@ -190,6 +190,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
     async def transcribe_file(
         file: UploadFile = File(...),
         diarization: bool = Form(True),
+        chinese_script: str = Form("traditional"),
         locales: str = Form(""),
         phrases: str = Form(""),
         user: dict = Depends(require_user),
@@ -250,6 +251,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
                 locales=locale_list,
                 phrases=phrase_list,
             )
+            result = convert_chinese_script(result, chinese_script)
 
             processing_ms = int((time.perf_counter() - t0) * 1000)
             result_json = json.dumps(result, ensure_ascii=False)

@@ -5,6 +5,26 @@ from pathlib import Path
 from typing import Any, Optional
 
 import httpx
+import zhconv
+
+
+def convert_chinese_script(result: dict[str, Any], script: str = "traditional") -> dict[str, Any]:
+    """Convert Chinese text fields in Azure response to Traditional (zh-tw) or Simplified (zh-cn)."""
+    target = "zh-cn" if script == "simplified" else "zh-tw"
+
+    def conv(text: Optional[str]) -> Optional[str]:
+        return zhconv.convert(text, target) if text else text
+
+    for cp in result.get("combinedPhrases") or []:
+        if "text" in cp:
+            cp["text"] = conv(cp["text"])
+    for p in result.get("phrases") or []:
+        if "text" in p:
+            p["text"] = conv(p["text"])
+        for w in p.get("words") or []:
+            if "text" in w:
+                w["text"] = conv(w["text"])
+    return result
 
 
 async def transcribe_with_mai(

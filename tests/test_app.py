@@ -265,3 +265,24 @@ def test_combined_phrases_multiline_proportional_timing():
     assert segs[1].end_ms == 10000
 
 
+def test_chinese_script_conversion():
+    from app.azure_transcribe import convert_chinese_script
+
+    sample = {
+        "combinedPhrases": [{"text": "语音转文字测试，繁体与简体转换。"}],
+        "phrases": [
+            {
+                "text": "语音转文字测试，繁体与简体转换。",
+                "words": [{"text": "语音", "offsetMilliseconds": 0, "durationMilliseconds": 500}],
+            }
+        ],
+    }
+    trad = convert_chinese_script(json.loads(json.dumps(sample)), "traditional")
+    assert "語音轉文字測試" in trad["phrases"][0]["text"]
+    assert trad["phrases"][0]["words"][0]["text"] == "語音"
+
+    simp = convert_chinese_script(trad, "simplified")
+    assert "语音转文字测试" in simp["phrases"][0]["text"]
+    assert simp["phrases"][0]["words"][0]["text"] == "语音"
+
+

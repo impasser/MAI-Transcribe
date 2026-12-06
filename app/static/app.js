@@ -76,6 +76,22 @@ function renderExportControls(logId) {
   return `<button class="btn btn-sm" type="button" onclick="downloadSelectedZip(${logId})">打包下載已選 (ZIP)</button>${singleBtns}`;
 }
 
+function fmtUtc8(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
 function escapeHtml(str) {
   return String(str || "")
     .replaceAll("&", "&amp;")
@@ -146,7 +162,7 @@ async function loadHistory() {
           ? `<div class="export-bar" style="margin-top:0;">${renderExportControls(item.id)}</div>`
           : `<span class="muted">${escapeHtml(item.error_message || "-")}</span>`;
       return `<tr>
-        <td>${escapeHtml(item.created_at.replace("T", " ").replace("Z", ""))}</td>
+        <td>${escapeHtml(fmtUtc8(item.created_at))}</td>
         <td class="wrap">${escapeHtml(item.filename)}</td>
         <td>${item.file_type === "video" ? "影片" : "音訊"}</td>
         <td>${fmtSec(item.audio_duration_seconds)}</td>
@@ -264,6 +280,8 @@ async function processQueueSequentially() {
     const fd = new FormData();
     fd.append("file", item.file);
     fd.append("diarization", el("opt-diarization").checked ? "true" : "false");
+    const scriptEl = document.querySelector('input[name="chinese-script"]:checked');
+    fd.append("chinese_script", scriptEl ? scriptEl.value : "traditional");
     fd.append("locales", el("opt-locales").value.trim());
     fd.append("phrases", el("opt-phrases").value.trim());
 
