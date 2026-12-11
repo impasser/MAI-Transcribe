@@ -9,7 +9,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
@@ -40,6 +40,7 @@ class CreateUserRequest(BaseModel):
     password: str = Field(min_length=4, max_length=200)
     display_name: str = Field(default="", max_length=100)
     monthly_quota_minutes: int = Field(default=60, ge=0, le=100000)
+    quota_type: Literal["monthly", "total"] = "monthly"
     is_active: bool = True
 
 
@@ -47,6 +48,7 @@ class UpdateUserRequest(BaseModel):
     display_name: Optional[str] = Field(default=None, max_length=100)
     password: Optional[str] = Field(default=None, min_length=4, max_length=200)
     monthly_quota_minutes: Optional[int] = Field(default=None, ge=0, le=100000)
+    quota_type: Optional[Literal["monthly", "total"]] = None
     is_active: Optional[bool] = None
 
 
@@ -228,10 +230,11 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
 
             ok, quota_info = db.reserve_quota(user["id"], audio_duration, ym)
             if not ok:
+                quota_label = "總配額" if quota_info.get("quota_type") == "total" else "本月免費配額"
                 raise HTTPException(
                     status_code=403,
                     detail=(
-                        f"本月免費配額不足（剩餘 {quota_info['remaining_seconds']:.1f} 秒，"
+                        f"{quota_label}不足（剩餘 {quota_info['remaining_seconds']:.1f} 秒，"
                         f"本檔案需 {audio_duration:.1f} 秒）"
                     ),
                 )
@@ -434,6 +437,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             password=body.password,
             display_name=body.display_name,
             monthly_quota_seconds=body.monthly_quota_minutes * 60,
+            quota_type=body.quota_type,
             is_active=body.is_active,
         )
         return {"user": {k: v for k, v in user.items() if k != "password_hash"}}
@@ -445,6 +449,7 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
             display_name=body.display_name,
             password=body.password,
             monthly_quota_seconds=body.monthly_quota_minutes * 60 if body.monthly_quota_minutes is not None else None,
+            quota_type=body.quota_type,
             is_active=body.is_active,
         )
         if not updated:

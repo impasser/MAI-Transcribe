@@ -7,6 +7,10 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  <div class="top-bar">
+    <button id="theme-toggle-btn" class="btn btn-secondary btn-sm theme-toggle" type="button">🌙 深色風格</button>
+  </div>
+
   <div id="login-view" class="container narrow">
     <div class="card">
       <h1>語音轉文字平台</h1>
@@ -37,7 +41,7 @@
 
     <div class="card">
       <div class="header-bar" style="margin-bottom: 6px;">
-        <strong>本月免費配額</strong>
+        <strong id="quota-title">本月當前剩餘配額</strong>
         <span class="muted" id="quota-text">計算中...</span>
       </div>
       <div class="quota-bar-wrap">

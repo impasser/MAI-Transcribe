@@ -14,7 +14,44 @@ const EXPORT_FORMATS = [
 let queueItems = [];
 let isProcessing = false;
 
+const THEME_STORAGE_KEY = "mai_theme";
 const el = (id) => document.getElementById(id);
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  if (isDark) {
+    document.documentElement.setAttribute("data-theme", "dark");
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+  const btn = el("theme-toggle-btn");
+  if (btn) {
+    btn.textContent = isDark ? "☀️ 亮色風格" : "🌙 深色風格";
+  }
+}
+
+function initTheme() {
+  let saved = "light";
+  try {
+    saved = localStorage.getItem(THEME_STORAGE_KEY) || "light";
+  } catch {
+    saved = "light";
+  }
+  applyTheme(saved);
+  const btn = el("theme-toggle-btn");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      const next = current === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      applyTheme(next);
+    });
+  }
+}
 
 function fmtSec(sec) {
   const s = Math.round(Number(sec || 0));
@@ -104,8 +141,11 @@ function updateQuotaUI(quota) {
   const used = Number(quota.used_seconds || 0);
   const total = Number(quota.quota_seconds || 0);
   const remain = Number(quota.remaining_seconds || 0);
+  const isTotal = quota.quota_type === "total";
   const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 100;
-  el("quota-text").textContent = `${quota.year_month}｜已用 ${fmtSec(used)} / 上限 ${fmtSec(total)}（剩餘 ${fmtSec(remain)}）`;
+  el("quota-title").textContent = isTotal ? "當前剩餘配額" : "本月當前剩餘配額";
+  const prefix = isTotal ? "總配額" : `${quota.year_month}`;
+  el("quota-text").textContent = `${prefix}｜剩餘 ${fmtSec(remain)}（已用 ${fmtSec(used)} / 上限 ${fmtSec(total)}）`;
   el("quota-bar").style.width = `${pct}%`;
 }
 
@@ -360,6 +400,7 @@ el("clear-history-btn").addEventListener("click", async () => {
   if (res.ok) await loadHistory();
 });
 
+initTheme();
 syncSpeakerOptions();
 initFormatPicker();
 loadSiteInfo();
@@ -404,6 +445,7 @@ el("clear-history-btn").addEventListener("click", async () => {
   if (res.ok) await loadHistory();
 });
 
+initTheme();
 syncSpeakerOptions();
 initFormatPicker();
 loadSiteInfo();
@@ -468,6 +510,7 @@ el("clear-history-btn").addEventListener("click", async () => {
   if (res.ok) await loadHistory();
 });
 
+initTheme();
 syncSpeakerOptions();
 initFormatPicker();
 loadSiteInfo();

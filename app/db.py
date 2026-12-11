@@ -9,6 +9,21 @@ from typing import Any, Iterator, Optional
 from app.auth import hash_password
 
 
+TOTAL_QUOTA_PERIOD = "TOTAL"
+
+
+def _normalize_quota_type(quota_type: Optional[str]) -> str:
+    if quota_type in ("monthly", "total"):
+        return quota_type
+    return "monthly"
+
+
+def _quota_period_key(quota_type: str, year_month: Optional[str] = None) -> str:
+    if quota_type == "total":
+        return TOTAL_QUOTA_PERIOD
+    return year_month or current_year_month()
+
+
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -46,6 +61,7 @@ class Database:
                     display_name TEXT NOT NULL DEFAULT '',
                     password_hash TEXT NOT NULL,
                     monthly_quota_seconds INTEGER NOT NULL DEFAULT 3600,
+                    quota_type TEXT NOT NULL DEFAULT 'monthly',
                     is_active INTEGER NOT NULL DEFAULT 1,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -98,6 +114,9 @@ class Database:
             cols = {row["name"] for row in conn.execute("PRAGMA table_info(usage_logs)").fetchall()}
             if "user_hidden" not in cols:
                 conn.execute("ALTER TABLE usage_logs ADD COLUMN user_hidden INTEGER NOT NULL DEFAULT 0;")
+            user_cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+            if "quota_type" not in user_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN quota_type TEXT NOT NULL DEFAULT 'monthly';")
 
     def create_user(
         self,
@@ -105,17 +124,19 @@ class Database:
         password: str,
         display_name: str = "",
         monthly_quota_seconds: int = 3600,
+        quota_type: str = "monthly",
         is_active: bool = True,
     ) -> dict[str, Any]:
         now = utc_now_iso()
         pw_hash = hash_password(password)
+        q_type = _normalize_quota_type(quota_type)
         with self.connect() as conn:
             cur = conn.execute(
                 """
-                INSERT INTO users (username, display_name, password_hash, monthly_quota_seconds, is_active, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO users (username, display_name, password_hash, monthly_quota_seconds, quota_type, is_active, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (username.strip(), display_name.strip() or username.strip(), pw_hash, int(monthly_quota_seconds), 1 if is_active else 0, now, now),
+                (username.strip(), display_name.strip() or username.strip(), pw_hash, int(monthly_quota_seconds), q_type, 1 if is_active else 0, now, now),
             )
             user_id = cur.lastrowid
         return self.get_user_by_id(user_id)  # type: ignore[return-value]
@@ -136,6 +157,7 @@ class Database:
         display_name: Optional[str] = None,
         password: Optional[str] = None,
         monthly_quota_seconds: Optional[int] = None,
+        quota_type: Optional[str] = None,
         is_active: Optional[bool] = None,
     ) -> Optional[dict[str, Any]]:
         user = self.get_user_by_id(user_id)
@@ -144,15 +166,16 @@ class Database:
         new_display = display_name.strip() if display_name is not None else user["display_name"]
         new_hash = hash_password(password) if password else user["password_hash"]
         new_quota = int(monthly_quota_seconds) if monthly_quota_seconds is not None else user["monthly_quota_seconds"]
+        new_quota_type = _normalize_quota_type(quota_type) if quota_type is not None else _normalize_quota_type(user.get("quota_type"))
         new_active = (1 if is_active else 0) if is_active is not None else user["is_active"]
         with self.connect() as conn:
             conn.execute(
                 """
                 UPDATE users
-                SET display_name = ?, password_hash = ?, monthly_quota_seconds = ?, is_active = ?, updated_at = ?
+                SET display_name = ?, password_hash = ?, monthly_quota_seconds = ?, quota_type = ?, is_active = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                (new_display, new_hash, new_quota, new_active, utc_now_iso(), user_id),
+                (new_display, new_hash, new_quota, new_quota_type, new_active, utc_now_iso(), user_id),
             )
         return self.get_user_by_id(user_id)
 
@@ -166,14 +189,16 @@ class Database:
         with self.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT u.id, u.username, u.display_name, u.monthly_quota_seconds, u.is_active,
+                SELECT u.id, u.username, u.display_name, u.monthly_quota_seconds, u.quota_type, u.is_active,
                        u.created_at, u.updated_at,
                        COALESCE(q.used_seconds, 0) AS used_seconds
                 FROM users u
-                LEFT JOIN monthly_quotas q ON q.user_id = u.id AND q.year_month = ?
+                LEFT JOIN monthly_quotas q
+                  ON q.user_id = u.id
+                 AND q.year_month = CASE WHEN u.quota_type = 'total' THEN ? ELSE ? END
                 ORDER BY u.id DESC
                 """,
-                (ym,),
+                (TOTAL_QUOTA_PERIOD, ym),
             ).fetchall()
             return [dict(r) for r in rows]
 
@@ -182,49 +207,58 @@ class Database:
         with self.connect() as conn:
             row = conn.execute(
                 """
-                SELECT u.monthly_quota_seconds, COALESCE(q.used_seconds, 0) AS used_seconds
+                SELECT u.monthly_quota_seconds, u.quota_type, COALESCE(q.used_seconds, 0) AS used_seconds
                 FROM users u
-                LEFT JOIN monthly_quotas q ON q.user_id = u.id AND q.year_month = ?
+                LEFT JOIN monthly_quotas q
+                  ON q.user_id = u.id
+                 AND q.year_month = CASE WHEN u.quota_type = 'total' THEN ? ELSE ? END
                 WHERE u.id = ?
                 """,
-                (ym, user_id),
+                (TOTAL_QUOTA_PERIOD, ym, user_id),
             ).fetchone()
             if not row:
-                return {"year_month": ym, "quota_seconds": 0, "used_seconds": 0.0, "remaining_seconds": 0.0}
+                return {"quota_type": "monthly", "year_month": ym, "quota_seconds": 0, "used_seconds": 0.0, "remaining_seconds": 0.0}
+            quota_type = _normalize_quota_type(row["quota_type"])
             quota = float(row["monthly_quota_seconds"])
             used = float(row["used_seconds"])
             return {
-                "year_month": ym,
+                "quota_type": quota_type,
+                "year_month": ym if quota_type == "monthly" else None,
                 "quota_seconds": quota,
                 "used_seconds": round(used, 2),
                 "remaining_seconds": round(max(0.0, quota - used), 2),
             }
 
     def reserve_quota(self, user_id: int, seconds: float, year_month: Optional[str] = None) -> tuple[bool, dict[str, Any]]:
-        """Atomically check and reserve monthly quota seconds."""
+        """Atomically check and reserve monthly or total quota seconds."""
         ym = year_month or current_year_month()
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE;")
             try:
                 row = conn.execute(
                     """
-                    SELECT u.monthly_quota_seconds, u.is_active, COALESCE(q.used_seconds, 0) AS used_seconds
+                    SELECT u.monthly_quota_seconds, u.quota_type, u.is_active, COALESCE(q.used_seconds, 0) AS used_seconds
                     FROM users u
-                    LEFT JOIN monthly_quotas q ON q.user_id = u.id AND q.year_month = ?
+                    LEFT JOIN monthly_quotas q
+                      ON q.user_id = u.id
+                     AND q.year_month = CASE WHEN u.quota_type = 'total' THEN ? ELSE ? END
                     WHERE u.id = ?
                     """,
-                    (ym, user_id),
+                    (TOTAL_QUOTA_PERIOD, ym, user_id),
                 ).fetchone()
                 if not row or not row["is_active"]:
                     conn.execute("ROLLBACK;")
-                    return False, {"year_month": ym, "quota_seconds": 0, "used_seconds": 0, "remaining_seconds": 0}
+                    return False, {"quota_type": "monthly", "year_month": ym, "quota_seconds": 0, "used_seconds": 0, "remaining_seconds": 0}
 
+                quota_type = _normalize_quota_type(row["quota_type"])
+                period_key = _quota_period_key(quota_type, ym)
                 quota = float(row["monthly_quota_seconds"])
                 used = float(row["used_seconds"])
                 if used + seconds > quota:
                     conn.execute("ROLLBACK;")
                     return False, {
-                        "year_month": ym,
+                        "quota_type": quota_type,
+                        "year_month": ym if quota_type == "monthly" else None,
                         "quota_seconds": quota,
                         "used_seconds": round(used, 2),
                         "remaining_seconds": round(max(0.0, quota - used), 2),
@@ -236,12 +270,13 @@ class Database:
                     VALUES (?, ?, ?)
                     ON CONFLICT(user_id, year_month) DO UPDATE SET used_seconds = used_seconds + excluded.used_seconds
                     """,
-                    (user_id, ym, seconds),
+                    (user_id, period_key, seconds),
                 )
                 conn.execute("COMMIT;")
                 new_used = used + seconds
                 return True, {
-                    "year_month": ym,
+                    "quota_type": quota_type,
+                    "year_month": ym if quota_type == "monthly" else None,
                     "quota_seconds": quota,
                     "used_seconds": round(new_used, 2),
                     "remaining_seconds": round(max(0.0, quota - new_used), 2),
@@ -255,13 +290,16 @@ class Database:
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE;")
             try:
+                row = conn.execute("SELECT quota_type FROM users WHERE id = ?", (user_id,)).fetchone()
+                quota_type = _normalize_quota_type(row["quota_type"]) if row else "monthly"
+                period_key = _quota_period_key(quota_type, ym)
                 conn.execute(
                     """
                     UPDATE monthly_quotas
                     SET used_seconds = MAX(0, used_seconds - ?)
                     WHERE user_id = ? AND year_month = ?
                     """,
-                    (seconds, user_id, ym),
+                    (seconds, user_id, period_key),
                 )
                 conn.execute("COMMIT;")
             except Exception:

@@ -1,5 +1,42 @@
 const ADMIN_BASE = window.location.pathname.replace(/\/+$/, "");
+const THEME_STORAGE_KEY = "mai_theme";
 const el = (id) => document.getElementById(id);
+
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  if (isDark) {
+    document.documentElement.setAttribute("data-theme", "dark");
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+  const btn = el("theme-toggle-btn");
+  if (btn) {
+    btn.textContent = isDark ? "☀️ 亮色風格" : "🌙 深色風格";
+  }
+}
+
+function initTheme() {
+  let saved = "light";
+  try {
+    saved = localStorage.getItem(THEME_STORAGE_KEY) || "light";
+  } catch {
+    saved = "light";
+  }
+  applyTheme(saved);
+  const btn = el("theme-toggle-btn");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      const next = current === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      applyTheme(next);
+    });
+  }
+}
 
 function fmtUtc8(isoStr) {
   if (!isoStr) return "";
@@ -55,12 +92,17 @@ async function loadUsers() {
   const data = await res.json();
   const tbody = el("users-body");
   if (!data.users.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="muted">尚無使用者</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">尚無使用者</td></tr>';
     return;
   }
   tbody.innerHTML = data.users
     .map((u) => {
       const quotaMin = Math.round(u.monthly_quota_seconds / 60);
+      const qType = u.quota_type === "total" ? "total" : "monthly";
+      const quotaTypeBadge =
+        qType === "total"
+          ? '<span class="badge badge-run">總計可用</span>'
+          : '<span class="badge badge-wait">每月免費</span>';
       const statusBadge = u.is_active
         ? '<span class="badge badge-ok">啟用</span>'
         : '<span class="badge badge-err">停用</span>';
@@ -69,10 +111,11 @@ async function loadUsers() {
         <td><strong>${escapeHtml(u.username)}</strong></td>
         <td>${escapeHtml(u.display_name)}</td>
         <td>${statusBadge}</td>
+        <td>${quotaTypeBadge}</td>
         <td>${fmtSec(u.used_seconds)} / ${quotaMin} 分鐘</td>
         <td>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn btn-secondary btn-sm" onclick="editQuota(${u.id}, ${quotaMin})">改配額</button>
+            <button class="btn btn-secondary btn-sm" onclick="editQuota(${u.id}, ${quotaMin}, '${qType}')">改配額</button>
             <button class="btn btn-secondary btn-sm" onclick="resetPassword(${u.id})">改密碼</button>
             <button class="btn btn-secondary btn-sm" onclick="toggleActive(${u.id}, ${u.is_active ? "false" : "true"})">${u.is_active ? "停用" : "啟用"}</button>
             <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id}, '${escapeHtml(u.username)}')">刪除</button>
@@ -83,19 +126,38 @@ async function loadUsers() {
     .join("");
 }
 
-window.editQuota = async (id, currentMin) => {
-  const val = prompt("請輸入新的每月免費配額（分鐘）：", String(currentMin));
-  if (val === null) return;
-  const minutes = Number(val);
+window.editQuota = (id, currentMin, currentType) => {
+  el("edit-quota-user-id").value = String(id);
+  el("edit-quota-type").value = currentType === "total" ? "total" : "monthly";
+  el("edit-quota-minutes").value = String(currentMin);
+  el("edit-quota-modal").classList.remove("hidden");
+};
+
+el("edit-quota-cancel").addEventListener("click", () => {
+  el("edit-quota-modal").classList.add("hidden");
+});
+
+el("edit-quota-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = Number(el("edit-quota-user-id").value);
+  const minutes = Number(el("edit-quota-minutes").value);
+  const quotaType = el("edit-quota-type").value;
   if (Number.isNaN(minutes) || minutes < 0) return alert("請輸入有效的非負整數");
   const res = await fetch(`${ADMIN_BASE}/api/users/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ monthly_quota_minutes: Math.round(minutes) }),
+    body: JSON.stringify({
+      monthly_quota_minutes: Math.round(minutes),
+      quota_type: quotaType,
+    }),
   });
-  if (res.ok) await loadUsers();
-  else alert("更新失敗");
-};
+  if (res.ok) {
+    el("edit-quota-modal").classList.add("hidden");
+    await loadUsers();
+  } else {
+    alert("更新失敗");
+  }
+});
 
 window.resetPassword = async (id) => {
   const pw = prompt("請輸入新密碼（至少 4 碼）：");
@@ -201,13 +263,20 @@ el("admin-login-form").addEventListener("submit", async (e) => {
     el("admin-login-error").classList.remove("hidden");
   } else {
     el("adm-password").value = "";
-    await loadAdminSession();
+    await initTheme();
+loadAdminSession();
   }
 });
 
 el("admin-logout-btn").addEventListener("click", async () => {
   await fetch(`${ADMIN_BASE}/api/logout`, { method: "POST" });
-  await loadAdminSession();
+  await initTheme();
+loadAdminSession();
+});
+
+el("new-quota-type").addEventListener("change", (e) => {
+  el("new-quota-label").textContent =
+    e.target.value === "total" ? "總計可用配額（分鐘）" : "每月免費配額（分鐘）";
 });
 
 el("create-user-form").addEventListener("submit", async (e) => {
@@ -222,6 +291,7 @@ el("create-user-form").addEventListener("submit", async (e) => {
       display_name: el("new-display").value.trim(),
       password: el("new-password").value,
       monthly_quota_minutes: Number(el("new-quota").value),
+      quota_type: el("new-quota-type").value,
       is_active: true,
     }),
   });
@@ -234,6 +304,7 @@ el("create-user-form").addEventListener("submit", async (e) => {
     msg.classList.add("alert-ok");
     msg.textContent = `已建立使用者 ${data.user.username}`;
     el("create-user-form").reset();
+    el("new-quota-label").textContent = "每月免費配額（分鐘）";
     await loadUsers();
   }
 });
@@ -260,4 +331,5 @@ el("cleanup-btn").addEventListener("click", async () => {
   }
 });
 
+initTheme();
 loadAdminSession();

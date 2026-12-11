@@ -290,3 +290,98 @@ def test_chinese_script_conversion():
     assert simp["phrases"][0]["words"][0]["text"] == "语音"
 
 
+def test_total_vs_monthly_quota_modes(tmp_path: Path):
+    settings = make_test_settings(tmp_path)
+    app = create_app(settings)
+    with TestClient(app) as client:
+        # Admin login
+        assert (
+            client.post(
+                "/test-portal-path/api/login",
+                json={"username": "superadmin", "password": "super-secret-password"},
+            ).status_code
+            == 200
+        )
+
+        # Create user with total quota (1 minute = 60 seconds)
+        res = client.post(
+            "/test-portal-path/api/users",
+            json={
+                "username": "total_user",
+                "display_name": "Total User",
+                "password": "total-password",
+                "monthly_quota_minutes": 1,
+                "quota_type": "total",
+                "is_active": True,
+            },
+        )
+        assert res.status_code == 200
+        created = res.json()["user"]
+        assert created["quota_type"] == "total"
+        user_id = created["id"]
+
+        # User login and check /api/me
+        assert (
+            client.post(
+                "/api/login",
+                json={"username": "total_user", "password": "total-password"},
+            ).status_code
+            == 200
+        )
+        me = client.get("/api/me").json()
+        assert me["quota"]["quota_type"] == "total"
+        assert me["quota"]["year_month"] is None
+        assert me["quota"]["quota_seconds"] == 60.0
+        assert me["quota"]["remaining_seconds"] == 60.0
+
+        # Reserve across different months: total quota accumulates globally
+        db = Database(settings.db_path)
+        ok1, q1 = db.reserve_quota(user_id, 25.0, "2026-11")
+        assert ok1 is True
+        assert q1["used_seconds"] == 25.0
+        assert q1["remaining_seconds"] == 35.0
+
+        ok2, q2 = db.reserve_quota(user_id, 20.0, "2026-12")
+        assert ok2 is True
+        assert q2["used_seconds"] == 45.0
+        assert q2["remaining_seconds"] == 15.0
+
+        # Exceeding remaining total quota fails via /api/transcribe with total-quota message
+        with patch("app.main.probe_media", new=AsyncMock(return_value=MediaInfo(20.0, False, True))):
+            fail_res = client.post(
+                "/api/transcribe",
+                files={"file": ("too_long.mp3", b"fake-mp3", "audio/mpeg")},
+            )
+            assert fail_res.status_code == 403
+            assert "總配額不足" in fail_res.json()["detail"]
+
+        # Refund works for total quota
+        db.refund_quota(user_id, 20.0, "2026-12")
+        status_after = db.get_user_quota_status(user_id)
+        assert status_after["used_seconds"] == 25.0
+        assert status_after["remaining_seconds"] == 35.0
+
+        # Admin switches user to monthly quota
+        upd = client.patch(
+            f"/test-portal-path/api/users/{user_id}",
+            json={"quota_type": "monthly", "monthly_quota_minutes": 2},
+        )
+        assert upd.status_code == 200
+        assert upd.json()["user"]["quota_type"] == "monthly"
+        me_after = client.get("/api/me").json()
+        assert me_after["quota"]["quota_type"] == "monthly"
+        assert me_after["quota"]["quota_seconds"] == 120.0
+
+
+def test_light_theme_default_and_toggle_present(tmp_path: Path):
+    app = create_app(make_test_settings(tmp_path))
+    with TestClient(app) as client:
+        user_html = client.get("/").text
+        admin_html = client.get("/test-portal-path").text
+        css = client.get("/static/style.css").text
+        assert 'id="theme-toggle-btn"' in user_html
+        assert 'id="theme-toggle-btn"' in admin_html
+        assert '[data-theme="dark"]' in css
+
+
+

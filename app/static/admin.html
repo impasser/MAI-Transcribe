@@ -7,6 +7,10 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  <div class="top-bar">
+    <button id="theme-toggle-btn" class="btn btn-secondary btn-sm theme-toggle" type="button">🌙 深色風格</button>
+  </div>
+
   <div id="admin-login-view" class="container narrow">
     <div class="card">
       <h1>管理後台登入</h1>
@@ -57,7 +61,14 @@
               <input id="new-password" type="password" required minlength="4">
             </div>
             <div>
-              <label for="new-quota">每月免費配額（分鐘）</label>
+              <label for="new-quota-type">配額計算方式</label>
+              <select id="new-quota-type">
+                <option value="monthly" selected>每月免費配額（每月重置）</option>
+                <option value="total">總計可用配額（累計總量）</option>
+              </select>
+            </div>
+            <div>
+              <label for="new-quota" id="new-quota-label">每月免費配額（分鐘）</label>
               <input id="new-quota" type="number" min="0" value="60" required>
             </div>
           </div>
@@ -67,7 +78,7 @@
 
       <div class="card">
         <div class="header-bar" style="margin-bottom: 10px;">
-          <h3 style="margin:0;">使用者列表（當月用量）</h3>
+          <h3 style="margin:0;">使用者列表（配額與用量）</h3>
           <button id="refresh-users-btn" class="btn btn-secondary btn-sm" type="button">重新整理</button>
         </div>
         <div class="table-wrap">
@@ -78,7 +89,8 @@
                 <th>帳號</th>
                 <th>名稱</th>
                 <th>狀態</th>
-                <th>本月已用 / 上限</th>
+                <th>配額類型</th>
+                <th>已用 / 上限</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -151,6 +163,26 @@
         <div id="cleanup-msg" class="alert alert-ok hidden"></div>
         <button id="cleanup-btn" class="btn btn-secondary" type="button">立即執行過期紀錄清理</button>
       </div>
+    </div>
+  </div>
+
+  <div id="edit-quota-modal" class="modal-backdrop hidden">
+    <div class="card modal-card">
+      <h3 style="margin-bottom: 12px;">修改使用者配額</h3>
+      <form id="edit-quota-form">
+        <input id="edit-quota-user-id" type="hidden">
+        <label for="edit-quota-type">配額計算方式</label>
+        <select id="edit-quota-type">
+          <option value="monthly">每月免費配額（每月重置）</option>
+          <option value="total">總計可用配額（累計總量）</option>
+        </select>
+        <label for="edit-quota-minutes">配額上限（分鐘）</label>
+        <input id="edit-quota-minutes" type="number" min="0" required>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:4px;">
+          <button id="edit-quota-cancel" class="btn btn-secondary" type="button">取消</button>
+          <button class="btn" type="submit">儲存</button>
+        </div>
+      </form>
     </div>
   </div>
 
