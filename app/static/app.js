@@ -386,10 +386,50 @@ async function processQueueSequentially() {
 
 el("open-login-btn").addEventListener("click", openLoginModal);
 el("hero-login-btn").addEventListener("click", openLoginModal);
+if (el("bottom-login-btn")) el("bottom-login-btn").addEventListener("click", openLoginModal);
 el("close-login-btn").addEventListener("click", closeLoginModal);
 el("login-modal").addEventListener("click", (e) => {
   if (e.target === el("login-modal")) closeLoginModal();
 });
+
+function initLightbox() {
+  const modal = el("lightbox-modal");
+  const img = el("lightbox-img");
+  const closeBtn = el("close-lightbox-btn");
+  if (!modal || !img) return;
+  document.querySelectorAll("[data-lightbox-src]").forEach((wrap) => {
+    wrap.addEventListener("click", () => {
+      img.src = wrap.getAttribute("data-lightbox-src") || "";
+      img.alt = wrap.getAttribute("data-lightbox-alt") || "";
+      modal.classList.remove("hidden");
+    });
+  });
+  const close = () => modal.classList.add("hidden");
+  if (closeBtn) closeBtn.addEventListener("click", close);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) close();
+  });
+}
+
+function initScrollReveal() {
+  const els = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    els.forEach((node) => node.classList.add("is-visible"));
+    return;
+  }
+  const obs = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          obs.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.1 }
+  );
+  els.forEach((node) => obs.observe(node));
+}
 
 el("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -459,5 +499,7 @@ el("clear-history-btn").addEventListener("click", async () => {
 });
 
 initTheme();
+initLightbox();
+initScrollReveal();
 loadSiteInfo();
 loadSession();

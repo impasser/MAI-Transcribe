@@ -7,70 +7,155 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <div class="top-bar">
-    <div id="top-brand" class="brand" style="font-size:1.05rem;">語音轉文字平台 <span class="brand-note">僅用於處理非機密內容</span></div>
-    <div class="top-actions">
-      <button id="theme-toggle-btn" class="btn btn-secondary btn-sm theme-toggle" type="button">🌙 深色風格</button>
-      <button id="open-login-btn" class="btn btn-sm" type="button">登入</button>
+  <div class="top-bar-wrap">
+    <div class="top-bar">
+      <div id="top-brand" class="brand" style="font-size:1.05rem;">語音轉文字平台 <span class="brand-note">僅用於處理非機密內容</span></div>
+      <div class="top-actions">
+        <button id="theme-toggle-btn" class="btn btn-secondary btn-sm theme-toggle" type="button">🌙 深色風格</button>
+        <button id="open-login-btn" class="btn btn-sm" type="button">登入</button>
+      </div>
     </div>
   </div>
 
   <div id="landing-view" class="container">
     <div class="card hero-card">
-      <h1>語音轉文字平台</h1>
-      <p style="margin: 0 0 12px;"><span class="brand-note">僅用於處理非機密內容</span></p>
+      <div class="hero-eyebrow">
+        <span class="pulse-dot"></span>
+        <span>語音轉文字工作台 · 僅用於處理非機密內容</span>
+      </div>
+      <div class="wave-bars" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h1 class="hero-title">將聲音與影片，瞬間化為結構化文字</h1>
       <p class="hero-sub">
-        支援音訊與影片自動提取音軌並快速轉錄，提供繁體／簡體中文輸出、說話者分離、即時時間軸預覽，以及 10 種格式匯出與一鍵 ZIP 打包。
+        上傳音訊或影片即可自動提取音軌並高速轉錄，支援繁體／簡體中文、智慧講者分離與時間軸預覽，並可一鍵匯出 10 種常用文件與字幕格式。
       </p>
-      <button id="hero-login-btn" class="btn" type="button">登入開始使用</button>
+      <div class="hero-cta">
+        <button id="hero-login-btn" class="btn" type="button">登入開始使用</button>
+        <a href="#guide-section" class="btn btn-secondary">瀏覽操作說明 ↓</a>
+      </div>
     </div>
 
-    <div class="card">
+    <div class="stats-strip reveal">
+      <div class="stat-tile">
+        <div class="stat-num">10 種</div>
+        <div class="stat-desc">常用字幕與文件格式匯出</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-num">多檔批次</div>
+        <div class="stat-desc">依序自動處理免守候</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-num">雙版本</div>
+        <div class="stat-desc">含講者／純淨版同步下載</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-num">3 個月</div>
+        <div class="stat-desc">歷史紀錄隨時回溯匯出</div>
+      </div>
+    </div>
+
+    <div class="bento-grid reveal">
+      <div class="bento-card">
+        <div class="bento-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        </div>
+        <h4>影音全格式自動提軌</h4>
+        <p>支援 MP4、MOV、MKV、MP3、WAV、M4A、FLAC、OGG 等格式，無需手動轉檔即可直接上傳辨識。</p>
+      </div>
+      <div class="bento-card">
+        <div class="bento-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+        </div>
+        <h4>繁簡中文與專有名詞增強</h4>
+        <p>可自由選擇繁體或簡體輸出，並針對專業術語、產品或人名填入提示詞，顯著提升辨識準確度。</p>
+      </div>
+      <div class="bento-card">
+        <div class="bento-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <h4>智慧講者分離與雙版匯出</h4>
+        <p>多人會議自動區分「講者 0 / 講者 1」，完成後同時提供「含講者標記」與「不含講者標記」兩組下載。</p>
+      </div>
+      <div class="bento-card">
+        <div class="bento-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        </div>
+        <h4>10 種格式一鍵打包 ZIP</h4>
+        <p>支援 TXT、SRT、VTT、LRC、ASS、CSV、Markdown、JSON、HTML、DOCX，可單獨點擊或一鍵全部打包。</p>
+      </div>
+    </div>
+
+    <div id="guide-section" class="section-heading reveal">
+      <h2>三步驟上手操作指南</h2>
+      <p class="muted" style="margin:0;">點擊任一畫面截圖可放大檢視細節</p>
+    </div>
+
+    <div class="card guide-card reveal">
       <div class="guide-step">
         <div>
-          <h3>1. 上傳檔案與轉錄設定</h3>
+          <span class="step-badge">STEP 01 · 上傳與設定</span>
+          <h3>上傳檔案與轉錄設定</h3>
           <ul class="guide-list muted">
             <li><strong style="color:var(--text);">多檔依序處理</strong>：可點擊或拖曳多個音訊／影片檔（MP4、MOV、MKV、MP3、WAV、M4A、FLAC、OGG 等），選擇後會立即顯示在下方清單。</li>
             <li><strong style="color:var(--text);">語言與專有名詞（選填）</strong>：語言提示留空即自動辨識；可填入專有名詞提升專業術語辨識率。</li>
             <li><strong style="color:var(--text);">中文格式與說話者分離</strong>：可切換繁體／簡體中文，並選擇是否啟用說話者分離。</li>
           </ul>
         </div>
-        <div>
+        <div class="guide-img-wrap" data-lightbox-src="/image/1.png" data-lightbox-alt="上傳檔案與轉錄設定畫面">
           <img class="guide-img" src="/image/1.png" alt="上傳檔案與轉錄設定畫面" loading="lazy">
+          <div class="guide-zoom-hint">點擊放大檢視</div>
         </div>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card guide-card reveal">
       <div class="guide-step">
         <div>
-          <h3>2. 未勾選說話者分離：純文字與字幕結果</h3>
+          <span class="step-badge">STEP 02 · 純文字與字幕模式</span>
+          <h3>未勾選說話者分離：純文字與字幕結果</h3>
           <ul class="guide-list muted">
             <li><strong style="color:var(--text);">適用情境</strong>：單人演講、教學影片、旁白等只有一個人說話的內容。</li>
             <li><strong style="color:var(--text);">優點</strong>：只依語意與標點符號斷句，排版連貫乾淨，不會因語氣變化誤拆講者。</li>
             <li><strong style="color:var(--text);">匯出方式</strong>：提供一鍵「<strong>打包下載全部 (ZIP)</strong>」取得所有 10 種格式，或點擊任意單一格式按鈕個別下載；下方「近期轉錄紀錄（保留 3 個月）」也可隨時重新下載。</li>
           </ul>
         </div>
-        <div>
+        <div class="guide-img-wrap" data-lightbox-src="/image/2.png" data-lightbox-alt="未勾選說話者分離的轉錄結果與匯出畫面">
           <img class="guide-img" src="/image/2.png" alt="未勾選說話者分離的轉錄結果與匯出畫面" loading="lazy">
+          <div class="guide-zoom-hint">點擊放大檢視</div>
         </div>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card guide-card reveal">
       <div class="guide-step">
         <div>
-          <h3>3. 勾選說話者分離：區分講者並提供雙版本下載</h3>
+          <span class="step-badge">STEP 03 · 多人對話雙版匯出</span>
+          <h3>勾選說話者分離：區分講者並提供雙版本下載</h3>
           <ul class="guide-list muted">
             <li><strong style="color:var(--text);">適用情境</strong>：多人會議、訪談、對話內容。</li>
             <li><strong style="color:var(--text);">優點</strong>：自動識別不同發言者，每句前會加上「<strong>講者 0</strong>」、「<strong>講者 1</strong>」，換人說話時自動分段；結果區與歷史紀錄都會同時提供「<strong>含講者標記</strong>」與「<strong>不含講者標記</strong>」兩組下載按鈕，一次滿足兩種需求。</li>
             <li><strong style="color:var(--text);">注意</strong>：單人演講若誤開，有時可能因語氣變化被拆成多個講者編號。</li>
           </ul>
         </div>
-        <div>
+        <div class="guide-img-wrap" data-lightbox-src="/image/3.png" data-lightbox-alt="勾選說話者分離後的雙版本下載與預覽畫面">
           <img class="guide-img" src="/image/3.png" alt="勾選說話者分離後的雙版本下載與預覽畫面" loading="lazy">
+          <div class="guide-zoom-hint">點擊放大檢視</div>
         </div>
       </div>
+    </div>
+
+    <div class="cta-banner reveal">
+      <h3 style="margin-bottom: 8px;">準備好開始轉錄了嗎？</h3>
+      <p class="muted" style="margin: 0 0 16px;">登入帳號即可查看剩餘配額並上傳音訊或影片（僅用於處理非機密內容）。</p>
+      <button id="bottom-login-btn" class="btn" type="button">立即登入工作台</button>
+    </div>
+  </div>
+
+  <div id="lightbox-modal" class="modal-backdrop hidden">
+    <div style="position:relative; text-align:center;">
+      <button id="close-lightbox-btn" class="btn btn-secondary btn-sm" type="button" style="position:absolute; top:10px; right:10px; z-index:2;">✕ 關閉</button>
+      <img id="lightbox-img" class="lightbox-img" src="" alt="">
     </div>
   </div>
 
