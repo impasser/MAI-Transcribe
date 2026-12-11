@@ -25,6 +25,7 @@ from app.exporters import SUPPORTED_FORMATS, extract_segments, render_export, re
 from app.media import extract_audio_mp3, probe_media
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+IMAGE_DIR = Path(__file__).resolve().parent.parent / "image"
 USER_COOKIE = "mai_user_session"
 ADMIN_COOKIE = "mai_admin_session"
 
@@ -78,6 +79,8 @@ def create_app(custom_settings: Optional[Settings] = None) -> FastAPI:
 
     app = FastAPI(title="MAI-Transcribe Portal", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    if IMAGE_DIR.is_dir():
+        app.mount("/image", StaticFiles(directory=str(IMAGE_DIR)), name="image")
 
     def require_user(request: Request) -> dict:
         token = request.cookies.get(USER_COOKIE)

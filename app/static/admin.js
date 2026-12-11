@@ -80,7 +80,7 @@ async function loadAdminSession() {
   el("admin-login-view").classList.add("hidden");
   el("admin-app-view").classList.remove("hidden");
   el("admin-info").textContent = `管理員：${data.username} ｜ 模型：${data.model} ｜ 紀錄保留：${data.retention_days} 天`;
-  el("retention-desc").textContent = `系統會於啟動時與每 24 小時自動清理超過 ${data.retention_days} 天（約 6 個月）的使用紀錄與登入紀錄。`;
+  el("retention-desc").textContent = `系統會於啟動時與每 24 小時自動清理超過 ${data.retention_days} 天（約 3 個月）的使用紀錄與登入紀錄。`;
   el("new-quota").value = data.default_monthly_quota_minutes || 60;
   await Promise.all([loadUsers(), loadUsageLogs(), loadLoginLogs()]);
   return true;

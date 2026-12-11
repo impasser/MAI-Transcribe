@@ -28,7 +28,7 @@ def make_test_settings(tmp_path: Path) -> Settings:
         db_path=tmp_path / "test.db",
         temp_dir=tmp_path / "tmp",
         default_monthly_quota_minutes=60,
-        retention_days=180,
+        retention_days=90,
         max_upload_mb=50,
         session_ttl_hours=24,
         remember_days=90,
@@ -191,7 +191,7 @@ def test_admin_user_management_login_logs_transcribe_and_10_exports(tmp_path: Pa
         assert client.get("/api/me").json()["quota"]["used_seconds"] == 12.5
 
 
-def test_six_month_retention_cleanup(tmp_path: Path):
+def test_three_month_retention_cleanup(tmp_path: Path):
     settings = make_test_settings(tmp_path)
     app = create_app(settings)
     db = Database(settings.db_path)
@@ -380,8 +380,15 @@ def test_light_theme_default_and_toggle_present(tmp_path: Path):
         admin_html = client.get("/test-portal-path").text
         css = client.get("/static/style.css").text
         assert 'id="theme-toggle-btn"' in user_html
+        assert 'id="open-login-btn"' in user_html
+        assert 'id="landing-view"' in user_html
+        assert '保留 3 個月' in user_html
+        assert '僅用於處理非機密內容' in user_html
         assert 'id="theme-toggle-btn"' in admin_html
         assert '[data-theme="dark"]' in css
+        assert client.get("/image/1.png").status_code == 200
+        assert client.get("/image/2.png").status_code == 200
+        assert client.get("/image/202612111049_013Iw.png").status_code == 200
 
 
 

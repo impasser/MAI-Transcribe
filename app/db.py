@@ -1,4 +1,4 @@
-"""SQLite database layer with atomic monthly quota control and 6-month log retention."""
+"""SQLite database layer with atomic quota control and 3-month log retention."""
 
 import sqlite3
 from contextlib import contextmanager
@@ -422,8 +422,8 @@ class Database:
             rows = conn.execute(query, params).fetchall()
             return [dict(r) for r in rows]
 
-    def purge_old_logs(self, retention_days: int = 180) -> dict[str, int]:
-        """Delete usage_logs and login_logs older than retention_days (default 180 = 6 months)."""
+    def purge_old_logs(self, retention_days: int = 90) -> dict[str, int]:
+        """Delete usage_logs and login_logs older than retention_days (default 90 = 3 months)."""
         cutoff = (datetime.now(timezone.utc) - timedelta(days=retention_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE;")

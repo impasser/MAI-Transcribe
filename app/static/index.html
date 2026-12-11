@@ -8,13 +8,78 @@
 </head>
 <body>
   <div class="top-bar">
-    <button id="theme-toggle-btn" class="btn btn-secondary btn-sm theme-toggle" type="button">🌙 深色風格</button>
+    <div id="top-brand" class="brand" style="font-size:1.05rem;">語音轉文字平台 <span class="brand-note">僅用於處理非機密內容</span></div>
+    <div class="top-actions">
+      <button id="theme-toggle-btn" class="btn btn-secondary btn-sm theme-toggle" type="button">🌙 深色風格</button>
+      <button id="open-login-btn" class="btn btn-sm" type="button">登入</button>
+    </div>
   </div>
 
-  <div id="login-view" class="container narrow">
-    <div class="card">
+  <div id="landing-view" class="container">
+    <div class="card hero-card">
       <h1>語音轉文字平台</h1>
-      <p class="muted">支援音訊與影片自動提取音軌轉錄，請輸入帳號密碼登入。</p>
+      <p style="margin: 0 0 12px;"><span class="brand-note">僅用於處理非機密內容</span></p>
+      <p class="hero-sub">
+        支援音訊與影片自動提取音軌並快速轉錄，提供繁體／簡體中文輸出、說話者分離、即時時間軸預覽，以及 10 種格式匯出與一鍵 ZIP 打包。
+      </p>
+      <button id="hero-login-btn" class="btn" type="button">登入開始使用</button>
+    </div>
+
+    <div class="card">
+      <div class="guide-step">
+        <div>
+          <h3>1. 上傳檔案與轉錄設定</h3>
+          <ul class="guide-list muted">
+            <li><strong style="color:var(--text);">多檔依序處理</strong>：可點擊或拖曳多個音訊／影片檔（MP4、MOV、MKV、MP3、WAV、M4A、FLAC、OGG 等），選擇後會立即顯示在下方清單。</li>
+            <li><strong style="color:var(--text);">語言與專有名詞（選填）</strong>：語言提示留空即自動辨識；可填入專有名詞提升專業術語辨識率。</li>
+            <li><strong style="color:var(--text);">中文格式與說話者分離</strong>：可切換繁體／簡體中文，並選擇是否區分不同講者及匯出時是否保留講者標記。</li>
+            <li><strong style="color:var(--text);">ZIP 打包格式勾選說明</strong>：此處勾選<strong>只影響「打包下載已選 (ZIP)」</strong>要打包哪些檔案；處理完畢後，單一格式的個別下載按鈕仍可隨時任意點擊。</li>
+          </ul>
+        </div>
+        <div>
+          <img class="guide-img" src="/image/1.png" alt="上傳檔案與轉錄設定畫面" loading="lazy">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="guide-step">
+        <div>
+          <h3>2. 即時預覽與多格式自由下載</h3>
+          <ul class="guide-list muted">
+            <li><strong style="color:var(--text);">時間軸逐字稿預覽</strong>：轉錄完成後可直接在頁面檢視每段時間與文字內容。</li>
+            <li><strong style="color:var(--text);">一鍵打包或個別下載</strong>：可點擊「打包下載已選 (ZIP)」一次取得已勾選的格式，或隨時任意點擊下方的 <strong>TXT、SRT、VTT、LRC、ASS、CSV、Markdown、JSON、HTML、DOCX</strong> 單獨下載。</li>
+          </ul>
+        </div>
+        <div>
+          <img class="guide-img" src="/image/2.png" alt="處理佇列與轉錄結果匯出畫面" loading="lazy">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="guide-step">
+        <div>
+          <h3>3. 近期轉錄紀錄隨時匯出</h3>
+          <ul class="guide-list muted">
+            <li><strong style="color:var(--text);">保留 3 個月紀錄</strong>：近期轉錄完成的項目會列於工作台下方，隨時可重新點擊 ZIP 打包或任意單一格式按鈕下載。</li>
+            <li><strong style="color:var(--text);">彈性清理清單</strong>：若不需再顯示歷史項目，可點擊「清理紀錄」清除清單（已用配額不受影響）。</li>
+          </ul>
+        </div>
+        <div>
+          <img class="guide-img" src="/image/202612111049_013Iw.png" alt="近期轉錄紀錄與匯出畫面" loading="lazy">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="login-modal" class="modal-backdrop hidden">
+    <div class="card modal-card">
+      <div class="modal-head">
+        <h2 style="margin:0;">帳號登入</h2>
+        <button id="close-login-btn" class="btn btn-secondary btn-sm" type="button">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0;">請輸入您的帳號密碼開始使用（僅用於處理非機密內容）。</p>
       <div id="login-error" class="alert alert-err hidden"></div>
       <form id="login-form">
         <label for="login-username">帳號</label>
@@ -33,7 +98,7 @@
   <div id="app-view" class="container hidden">
     <div class="header-bar">
       <div>
-        <div class="brand">語音轉文字工作台</div>
+        <div class="brand">語音轉文字工作台 <span class="brand-note">僅用於處理非機密內容</span></div>
         <div class="muted" id="user-greeting"></div>
       </div>
       <button class="btn btn-secondary btn-sm" id="logout-btn" type="button">登出</button>
@@ -122,7 +187,7 @@
 
     <div class="card">
       <div class="header-bar" style="margin-bottom: 10px;">
-        <h3 style="margin:0;">近期轉錄紀錄</h3>
+        <h3 style="margin:0;">近期轉錄紀錄 <span class="muted" style="font-weight:400; font-size:0.85rem;">（保留 3 個月）</span></h3>
         <div style="display:flex; gap:8px;">
           <button id="refresh-history-btn" class="btn btn-secondary btn-sm" type="button">重新整理</button>
           <button id="clear-history-btn" class="btn btn-danger btn-sm" type="button">清理紀錄</button>

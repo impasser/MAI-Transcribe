@@ -14,6 +14,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY image ./image
 
 RUN mkdir -p /app/data /tmp/mai_transcribe
 

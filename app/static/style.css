@@ -100,14 +100,35 @@ body {
   margin: 0 auto;
   padding: 12px 16px 0;
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
+  gap: 10px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .theme-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.brand-note {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--badge-run-bg);
+  color: var(--badge-run-text);
+  vertical-align: middle;
+  margin-left: 6px;
 }
 
 h1, h2, h3 {
@@ -468,7 +489,58 @@ td.wrap {
 .modal-card {
   width: 100%;
   max-width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
   margin-bottom: 0;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.hero-card {
+  text-align: center;
+  padding: 28px 20px;
+}
+
+.hero-card h1 {
+  margin-bottom: 10px;
+  font-size: 1.75rem;
+}
+
+.hero-sub {
+  max-width: 680px;
+  margin: 0 auto 16px;
+  color: var(--muted);
+}
+
+.guide-step {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 20px;
+  align-items: center;
+}
+
+.guide-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.guide-list li {
+  margin-bottom: 8px;
+}
+
+.guide-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
 }
 
 .site-footer {
@@ -478,8 +550,33 @@ td.wrap {
   padding: 16px 12px 28px;
 }
 
+@media (max-width: 768px) {
+  .guide-step {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .container { padding: 12px; }
+  .top-bar { padding: 10px 12px 0; }
   .options-grid { grid-template-columns: 1fr; }
   .card { padding: 14px; }
+  .hero-card { padding: 20px 14px; }
+  .hero-card h1 { font-size: 1.45rem; }
+  .selected-file-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .selected-file-name {
+    width: 100%;
+  }
+  .selected-file-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .brand-note {
+    display: inline-block;
+    margin-left: 0;
+    margin-top: 4px;
+  }
 }

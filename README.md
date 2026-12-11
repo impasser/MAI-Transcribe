@@ -6,7 +6,7 @@
 
 - **隱藏式自訂管理後台**：預設 `/admin`，可透過環境變數 `ADMIN_PATH` 自訂（例如 `ADMIN_PATH=my-secret-portal` 則網址為 `/my-secret-portal`）。使用者登入頁與登入後介面**完全不顯示任何管理員連結**。
 - **帳號與每月免費配額**：管理員可新增／停用／刪除帳號、重設密碼、設定每位使用者每月免費額度（分鐘），跨月自動依 `YYYY-MM` 重算。
-- **完整稽核紀錄（保留 6 個月）**：後台可查詢使用者使用紀錄（含檔案類型、音訊長度、實際處理耗時 `ms`、狀態）與登入紀錄（登入時間、IP、User-Agent、成功／失敗），啟動時與每 24 小時自動清理超過 `RETENTION_DAYS`（預設 180 天）的舊紀錄。
+- **完整稽核紀錄（保留 3 個月）**：後台可查詢使用者使用紀錄（含檔案類型、音訊長度、實際處理耗時 `ms`、狀態）與登入紀錄（登入時間、IP、User-Agent、成功／失敗），啟動時與每 24 小時自動清理超過 `RETENTION_DAYS`（預設 90 天）的舊紀錄。
 - **影片自動提取音訊 + 多檔逐個處理**：支援手機與桌面瀏覽器，可一次選擇多個影片或音訊檔案，依序逐個上傳、由容器內 FFmpeg 提取音軌並送往 `MAI-Transcribe-2.5`。
 - **10 種格式匯出與多選打包**：支援 `TXT`、`SRT`、`VTT`、`LRC`、`ASS`、`CSV`（含 UTF-8 BOM）、`Markdown (.md)`、`JSON`、`HTML`、`DOCX`，並支援勾選多種格式一鍵打包為 `.zip` 下載。
 - **多架構容器**：透過 GitHub Actions 自動建置 `linux/amd64`（x86）與 `linux/arm64`（ARM）映像檔至 `ghcr.io`。
@@ -28,7 +28,7 @@
 | `ADMIN_PASSWORD` | **建議設定** | `admin123456` | 管理後台登入密碼（正式環境務必改為強密碼） |
 | `SECRET_KEY` | **建議設定** | 開發用預設字串 | 用於簽署登入 Session Cookie 的密鑰，建議使用 32 字元以上隨機字串 |
 | `DEFAULT_MONTHLY_QUOTA_MINUTES` | 否 | `60` | 後台新增使用者時的預設每月免費配額（分鐘） |
-| `RETENTION_DAYS` | 否 | `180` | 使用紀錄與登入紀錄保留天數（預設 180 天 = 6 個月） |
+| `RETENTION_DAYS` | 否 | `90` | 使用紀錄與登入紀錄保留天數（預設 90 天 = 3 個月） |
 | `MAX_UPLOAD_MB` | 否 | `500` | 單一檔案上傳大小上限（MB） |
 | `SESSION_TTL_HOURS` | 否 | `168` | 未勾選「記住登入」時的 Session 有效時間（小時） |
 | `REMEMBER_DAYS` | 否 | `90` | 勾選「保留登入」時的自動登入保留天數（預設 90 天） |
@@ -63,7 +63,7 @@
    ADMIN_PASSWORD=your-strong-password
    SECRET_KEY=your-random-64-char-hex-secret
    DEFAULT_MONTHLY_QUOTA_MINUTES=60
-   RETENTION_DAYS=180
+   RETENTION_DAYS=90
    MAX_UPLOAD_MB=500
    ```
 2. 啟動容器（將本機 `./data` 掛載到 `/app/data` 保存資料庫與紀錄）：
@@ -111,7 +111,7 @@ services:
       - ADMIN_PASSWORD=your-strong-password
       - SECRET_KEY=your-random-64-char-hex-secret
       - DEFAULT_MONTHLY_QUOTA_MINUTES=60
-      - RETENTION_DAYS=180
+      - RETENTION_DAYS=90
       - MAX_UPLOAD_MB=500
       - REMEMBER_DAYS=90
       - FOOTER_TEXT=

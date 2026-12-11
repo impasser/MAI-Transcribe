@@ -166,15 +166,30 @@ async function loadSiteInfo() {
   }
 }
 
+function openLoginModal() {
+  el("login-error").classList.add("hidden");
+  el("login-modal").classList.remove("hidden");
+  el("login-username").focus();
+}
+
+function closeLoginModal() {
+  el("login-modal").classList.add("hidden");
+}
+
 async function loadSession() {
   const res = await fetch("/api/me");
   if (!res.ok) {
-    el("login-view").classList.remove("hidden");
+    el("landing-view").classList.remove("hidden");
+    el("top-brand").classList.remove("hidden");
+    el("open-login-btn").classList.remove("hidden");
     el("app-view").classList.add("hidden");
     return false;
   }
   const data = await res.json();
-  el("login-view").classList.add("hidden");
+  closeLoginModal();
+  el("landing-view").classList.add("hidden");
+  el("top-brand").classList.add("hidden");
+  el("open-login-btn").classList.add("hidden");
   el("app-view").classList.remove("hidden");
   el("user-greeting").textContent = `歡迎，${data.display_name || data.username}`;
   updateQuotaUI(data.quota);
@@ -387,6 +402,13 @@ async function processQueueSequentially() {
   await loadHistory();
 }
 
+el("open-login-btn").addEventListener("click", openLoginModal);
+el("hero-login-btn").addEventListener("click", openLoginModal);
+el("close-login-btn").addEventListener("click", closeLoginModal);
+el("login-modal").addEventListener("click", (e) => {
+  if (e.target === el("login-modal")) closeLoginModal();
+});
+
 el("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   el("login-error").classList.add("hidden");
@@ -407,42 +429,7 @@ el("login-form").addEventListener("submit", async (e) => {
       el("login-error").classList.remove("hidden");
     } else {
       el("login-password").value = "";
-      await function syncSpeakerOptions() {
-  const diar = el("opt-diarization");
-  const exp = el("opt-export-speaker");
-  const row = el("opt-export-speaker-row");
-  if (!diar.checked) {
-    exp.checked = false;
-    exp.disabled = true;
-    row.classList.add("disabled");
-  } else {
-    exp.disabled = false;
-    row.classList.remove("disabled");
-  }
-}
-
-el("opt-diarization").addEventListener("change", () => {
-  syncSpeakerOptions();
-  renderQueue();
-  loadHistory();
-});
-
-el("opt-export-speaker").addEventListener("change", () => {
-  renderQueue();
-  loadHistory();
-});
-
-el("clear-history-btn").addEventListener("click", async () => {
-  if (!confirm("確定要清理您的近期轉錄紀錄與暫存文字嗎？（當月已用配額不受影響）")) return;
-  const res = await fetch("/api/history", { method: "DELETE" });
-  if (res.ok) await loadHistory();
-});
-
-initTheme();
-syncSpeakerOptions();
-initFormatPicker();
-loadSiteInfo();
-loadSession();
+      await loadSession();
     }
   } finally {
     el("login-btn").disabled = false;
@@ -452,42 +439,8 @@ loadSession();
 el("logout-btn").addEventListener("click", async () => {
   await fetch("/api/logout", { method: "POST" });
   queueItems = [];
-  await function syncSpeakerOptions() {
-  const diar = el("opt-diarization");
-  const exp = el("opt-export-speaker");
-  const row = el("opt-export-speaker-row");
-  if (!diar.checked) {
-    exp.checked = false;
-    exp.disabled = true;
-    row.classList.add("disabled");
-  } else {
-    exp.disabled = false;
-    row.classList.remove("disabled");
-  }
-}
-
-el("opt-diarization").addEventListener("change", () => {
-  syncSpeakerOptions();
   renderQueue();
-  loadHistory();
-});
-
-el("opt-export-speaker").addEventListener("change", () => {
-  renderQueue();
-  loadHistory();
-});
-
-el("clear-history-btn").addEventListener("click", async () => {
-  if (!confirm("確定要清理您的近期轉錄紀錄與暫存文字嗎？（當月已用配額不受影響）")) return;
-  const res = await fetch("/api/history", { method: "DELETE" });
-  if (res.ok) await loadHistory();
-});
-
-initTheme();
-syncSpeakerOptions();
-initFormatPicker();
-loadSiteInfo();
-loadSession();
+  await loadSession();
 });
 
 const dropzone = el("dropzone");

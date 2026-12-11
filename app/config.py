@@ -45,7 +45,7 @@ def get_settings() -> Settings:
         db_path=Path(os.getenv("DB_PATH", "./data/app.db")),
         temp_dir=Path(os.getenv("TEMP_DIR", "./data/tmp")),
         default_monthly_quota_minutes=int(os.getenv("DEFAULT_MONTHLY_QUOTA_MINUTES", "60")),
-        retention_days=int(os.getenv("RETENTION_DAYS", "180")),
+        retention_days=int(os.getenv("RETENTION_DAYS", "90")),
         max_upload_mb=int(os.getenv("MAX_UPLOAD_MB", "500")),
         session_ttl_hours=int(os.getenv("SESSION_TTL_HOURS", "168")),
         remember_days=int(os.getenv("REMEMBER_DAYS", "90")),
