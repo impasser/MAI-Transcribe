@@ -32,8 +32,7 @@
           <ul class="guide-list muted">
             <li><strong style="color:var(--text);">多檔依序處理</strong>：可點擊或拖曳多個音訊／影片檔（MP4、MOV、MKV、MP3、WAV、M4A、FLAC、OGG 等），選擇後會立即顯示在下方清單。</li>
             <li><strong style="color:var(--text);">語言與專有名詞（選填）</strong>：語言提示留空即自動辨識；可填入專有名詞提升專業術語辨識率。</li>
-            <li><strong style="color:var(--text);">中文格式與說話者分離</strong>：可切換繁體／簡體中文，並選擇是否區分不同講者及匯出時是否保留講者標記。</li>
-            <li><strong style="color:var(--text);">ZIP 打包格式勾選說明</strong>：此處勾選<strong>只影響「打包下載已選 (ZIP)」</strong>要打包哪些檔案；處理完畢後，單一格式的個別下載按鈕仍可隨時任意點擊。</li>
+            <li><strong style="color:var(--text);">中文格式與說話者分離</strong>：可切換繁體／簡體中文，並選擇是否啟用說話者分離。</li>
           </ul>
         </div>
         <div>
@@ -48,7 +47,7 @@
           <h3>2. 即時預覽與多格式自由下載</h3>
           <ul class="guide-list muted">
             <li><strong style="color:var(--text);">時間軸逐字稿預覽</strong>：轉錄完成後可直接在頁面檢視每段時間與文字內容。</li>
-            <li><strong style="color:var(--text);">一鍵打包或個別下載</strong>：可點擊「打包下載已選 (ZIP)」一次取得已勾選的格式，或隨時任意點擊下方的 <strong>TXT、SRT、VTT、LRC、ASS、CSV、Markdown、JSON、HTML、DOCX</strong> 單獨下載。</li>
+            <li><strong style="color:var(--text);">一鍵打包或個別下載</strong>：可點擊「打包下載全部 (ZIP)」一次取得所有格式，或隨時任意點擊下方的 <strong>TXT、SRT、VTT、LRC、ASS、CSV、Markdown、JSON、HTML、DOCX</strong> 單獨下載。</li>
           </ul>
         </div>
         <div>
@@ -60,12 +59,15 @@
     <div class="card">
       <div class="guide-step">
         <div>
-          <h3>3. 說話者分離與匯出講者標記說明</h3>
+          <h3>3. 啟用說話者分離 vs 不啟用：差異與優缺點比較</h3>
           <ul class="guide-list muted">
-            <li><strong style="color:var(--text);">啟用說話者分離（區分講者 0 / 講者 1）</strong>：勾選後系統會自動識別不同人的聲音，並在每句話前面加上「<strong>講者 0</strong>」、「<strong>講者 1</strong>」等標記（如右圖），適合會議記錄或訪談；不勾選則不區分講者。</li>
-            <li><strong style="color:var(--text);">匯出檔案包含講者標記（需先啟用上方說話者分離）</strong>：
-              <br>・<strong>勾選</strong>：匯出 TXT、SRT、DOCX 等檔案時，每句都會連同「講者 0 / 講者 1」一起寫入檔案，方便分辨發言者。
-              <br>・<strong>不勾選</strong>：匯出檔案時會自動拿掉「講者 0 / 講者 1」標記，只保留乾淨的純文字或字幕內容。
+            <li><strong style="color:var(--text);">勾選「啟用說話者分離」（適合多人會議、訪談、對話）</strong>：
+              <br>・<strong>優點</strong>：自動識別不同發言者，每句前會加上「<strong>講者 0</strong>」、「<strong>講者 1</strong>」（如右圖），換人說話時會自動分段；且轉錄完成後，下方會同時提供「<strong>含講者標記</strong>」與「<strong>不含講者標記</strong>」兩組下載按鈕，兩種版本都能直接下載。
+              <br>・<strong>缺點</strong>：單人演講若誤開，有時可能因語氣變化被拆成多個講者編號。
+            </li>
+            <li><strong style="color:var(--text);">不勾選（適合單人演講、教學影片、旁白）</strong>：
+              <br>・<strong>優點</strong>：專注於語意與標點符號斷句，排版更連貫乾淨。
+              <br>・<strong>缺點</strong>：不會區分發言者，若有多人對話會混在一起，事後也無法產生含講者標記的版本。
             </li>
           </ul>
         </div>
@@ -175,22 +177,6 @@
         <input id="opt-diarization" type="checkbox">
         <span>啟用說話者分離（區分講者 0 / 講者 1）</span>
       </label>
-
-      <label class="checkbox-row" id="opt-export-speaker-row">
-        <input id="opt-export-speaker" type="checkbox" disabled>
-        <span>匯出檔案包含講者標記（需先啟用上方說話者分離）</span>
-      </label>
-
-      <div style="margin-bottom: 14px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-          <label style="margin:0;">預設多選匯出格式（用於一鍵打包 ZIP 下載）</label>
-          <div style="display:flex; gap:6px;">
-            <button id="fmt-select-all" class="btn btn-secondary btn-sm" type="button">全選</button>
-            <button id="fmt-clear-all" class="btn btn-secondary btn-sm" type="button">清除</button>
-          </div>
-        </div>
-        <div id="export-format-picker" style="display:flex; flex-wrap:wrap; gap:10px;"></div>
-      </div>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <button id="start-btn" class="btn" type="button" disabled>開始逐個處理</button>

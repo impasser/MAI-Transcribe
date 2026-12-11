@@ -181,7 +181,9 @@ def test_admin_user_management_login_logs_transcribe_and_10_exports(tmp_path: Pa
         assert u_logs[0]["processing_ms"] >= 0
 
         # 8. User clears own history; user view is empty, but admin audit log & quota remain intact
-        assert len(client.get("/api/history").json()["items"]) == 1
+        history_items = client.get("/api/history").json()["items"]
+        assert len(history_items) == 1
+        assert history_items[0]["has_speaker"] == 1
         clr = client.delete("/api/history")
         assert clr.status_code == 200
         assert clr.json()["cleared"] == 1

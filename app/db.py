@@ -372,7 +372,8 @@ class Database:
     ) -> list[dict[str, Any]]:
         cols = (
             "id, user_id, username, filename, file_type, audio_duration_seconds, "
-            "processing_ms, model, status, error_message, created_at"
+            "processing_ms, model, status, error_message, created_at, "
+            "CASE WHEN result_json LIKE '%\"speaker\":%' THEN 1 ELSE 0 END AS has_speaker"
         )
         if include_result:
             cols += ", result_json"

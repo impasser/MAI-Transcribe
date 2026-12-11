@@ -375,11 +375,24 @@ textarea:focus {
 .badge-ok { background: var(--badge-ok-bg); color: var(--badge-ok-text); }
 .badge-err { background: var(--badge-err-bg); color: var(--badge-err-text); }
 
+.export-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .export-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  margin-top: 10px;
+}
+
+.export-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 82px;
 }
 
 .transcript-box {

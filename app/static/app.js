@@ -69,48 +69,29 @@ function fmtClock(ms) {
   return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
-function getSelectedFormats() {
-  return Array.from(document.querySelectorAll(".fmt-check:checked")).map((c) => c.value);
-}
-
-function initFormatPicker() {
-  const picker = el("export-format-picker");
-  const defaults = new Set(["txt", "srt", "docx"]);
-  picker.innerHTML = EXPORT_FORMATS.map(
-    (f) => `<label class="checkbox-row" style="margin:0; font-size:0.88rem;">
-      <input type="checkbox" class="fmt-check" value="${f.id}" ${defaults.has(f.id) ? "checked" : ""}>
-      <span>${f.label}</span>
-    </label>`
-  ).join("");
-  el("fmt-select-all").addEventListener("click", () => {
-    document.querySelectorAll(".fmt-check").forEach((c) => (c.checked = true));
-  });
-  el("fmt-clear-all").addEventListener("click", () => {
-    document.querySelectorAll(".fmt-check").forEach((c) => (c.checked = false));
-  });
-}
-
-function includeSpeakerInExport() {
-  const box = el("opt-export-speaker");
-  return box ? box.checked : true;
-}
-
-window.downloadSelectedZip = (logId) => {
-  const fmts = getSelectedFormats();
-  if (!fmts.length) {
-    alert("請先在上方勾選至少一種匯出格式");
-    return;
-  }
-  const inc = includeSpeakerInExport() ? "true" : "false";
+window.downloadSelectedZip = (logId, includeSpeaker = true) => {
+  const fmts = EXPORT_FORMATS.map((f) => f.id);
+  const inc = includeSpeaker ? "true" : "false";
   window.location.href = `/api/export-zip/${logId}?formats=${encodeURIComponent(fmts.join(","))}&include_speaker=${inc}`;
 };
 
-function renderExportControls(logId) {
-  const inc = includeSpeakerInExport() ? "true" : "false";
+function renderExportRow(logId, includeSpeaker, labelText = "") {
+  const inc = includeSpeaker ? "true" : "false";
   const singleBtns = EXPORT_FORMATS.map(
     (f) => `<a class="btn btn-secondary btn-sm" href="/api/export/${logId}/${f.id}?include_speaker=${inc}">${f.label}</a>`
   ).join("");
-  return `<button class="btn btn-sm" type="button" onclick="downloadSelectedZip(${logId})">打包下載已選 (ZIP)</button>${singleBtns}`;
+  const labelHtml = labelText ? `<span class="export-label">${labelText}</span>` : "";
+  return `<div class="export-bar">${labelHtml}<button class="btn btn-sm" type="button" onclick="downloadSelectedZip(${logId}, ${inc})">打包下載全部 (ZIP)</button>${singleBtns}</div>`;
+}
+
+function renderExportControls(logId, hasSpeaker = false) {
+  if (!hasSpeaker) {
+    return renderExportRow(logId, false);
+  }
+  return (
+    renderExportRow(logId, true, "含講者標記") +
+    renderExportRow(logId, false, "不含講者標記")
+  );
 }
 
 function fmtUtc8(isoStr) {
@@ -214,7 +195,7 @@ async function loadHistory() {
           : `<span class="badge badge-err" title="${escapeHtml(item.error_message)}">失敗</span>`;
       const exportCell =
         item.status === "success"
-          ? `<div class="export-bar" style="margin-top:0;">${renderExportControls(item.id)}</div>`
+          ? `<div class="export-group">${renderExportControls(item.id, Boolean(item.has_speaker))}</div>`
           : `<span class="muted">${escapeHtml(item.error_message || "-")}</span>`;
       return `<tr>
         <td>${escapeHtml(fmtUtc8(item.created_at))}</td>
@@ -320,7 +301,8 @@ function renderQueue() {
 
       let detailHtml = "";
       if (item.result) {
-        const exportsHtml = renderExportControls(item.result.log_id);
+        const hasSpeaker = item.result.segments.some((s) => Boolean(s.speaker));
+        const exportsHtml = renderExportControls(item.result.log_id, hasSpeaker);
         const segsHtml = item.result.segments
           .map(
             (s) => `<div class="seg-line">
@@ -334,7 +316,7 @@ function renderQueue() {
           <div class="muted" style="margin-top:6px;">
             長度：${fmtSec(item.result.audio_duration_seconds)} ｜ 處理耗時：${(item.result.processing_ms / 1000).toFixed(2)} 秒
           </div>
-          <div class="export-bar">${exportsHtml}</div>
+          <div class="export-group" style="margin-top:10px;">${exportsHtml}</div>
           <div class="transcript-box">${segsHtml || '<span class="muted">（無文字內容）</span>'}</div>
         `;
       }
@@ -470,39 +452,12 @@ el("clear-btn").addEventListener("click", () => {
 });
 el("refresh-history-btn").addEventListener("click", loadHistory);
 
-function syncSpeakerOptions() {
-  const diar = el("opt-diarization");
-  const exp = el("opt-export-speaker");
-  const row = el("opt-export-speaker-row");
-  if (!diar.checked) {
-    exp.checked = false;
-    exp.disabled = true;
-    row.classList.add("disabled");
-  } else {
-    exp.disabled = false;
-    row.classList.remove("disabled");
-  }
-}
-
-el("opt-diarization").addEventListener("change", () => {
-  syncSpeakerOptions();
-  renderQueue();
-  loadHistory();
-});
-
-el("opt-export-speaker").addEventListener("change", () => {
-  renderQueue();
-  loadHistory();
-});
-
 el("clear-history-btn").addEventListener("click", async () => {
-  if (!confirm("確定要清理您的近期轉錄紀錄與暫存文字嗎？（當月已用配額不受影響）")) return;
+  if (!confirm("確定要清理您的近期轉錄紀錄與暫存文字嗎？（已用配額不受影響）")) return;
   const res = await fetch("/api/history", { method: "DELETE" });
   if (res.ok) await loadHistory();
 });
 
 initTheme();
-syncSpeakerOptions();
-initFormatPicker();
 loadSiteInfo();
 loadSession();
