@@ -388,7 +388,7 @@ def test_light_theme_default_and_toggle_present(tmp_path: Path):
         assert '[data-theme="dark"]' in css
         assert client.get("/image/1.png").status_code == 200
         assert client.get("/image/2.png").status_code == 200
-        assert client.get("/image/202612111049_013Iw.png").status_code == 200
+        assert client.get("/image/3.png").status_code == 200
 
 
 
