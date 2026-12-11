@@ -57,6 +57,14 @@
         <input id="file-input" type="file" multiple accept="audio/*,video/*" class="hidden">
       </div>
 
+      <div id="selected-files-box" class="selected-files-box hidden">
+        <div class="selected-files-head">
+          <strong id="selected-files-count">已選擇檔案</strong>
+          <span class="muted">設定選項後請點擊下方「開始逐個處理」</span>
+        </div>
+        <div id="selected-files-list" class="selected-files-list"></div>
+      </div>
+
       <div class="options-grid">
         <div>
           <label for="opt-locales">語言提示（選填，留空則自動辨識）</label>

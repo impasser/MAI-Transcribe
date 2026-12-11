@@ -247,7 +247,48 @@ window.removeQueueItem = (itemId) => {
   renderQueue();
 };
 
+function getItemBadgeClass(status) {
+  if (status === "running") return "badge-run";
+  if (status === "success") return "badge-ok";
+  if (status === "error") return "badge-err";
+  return "badge-wait";
+}
+
+function renderSelectedFiles() {
+  const box = el("selected-files-box");
+  const list = el("selected-files-list");
+  const countEl = el("selected-files-count");
+  if (!box || !list || !countEl) return;
+  if (!queueItems.length) {
+    box.classList.add("hidden");
+    list.innerHTML = "";
+    return;
+  }
+  const waitingCount = queueItems.filter((q) => q.status === "waiting").length;
+  countEl.textContent = `已選擇 ${queueItems.length} 個檔案（待處理 ${waitingCount} 個）`;
+  box.classList.remove("hidden");
+  list.innerHTML = queueItems
+    .map((item) => {
+      const badgeClass = getItemBadgeClass(item.status);
+      const sizeMb = (item.file.size / (1024 * 1024)).toFixed(2);
+      const removeBtn =
+        item.status !== "running"
+          ? `<button class="btn btn-secondary btn-sm" type="button" onclick="removeQueueItem('${item.id}')">移除</button>`
+          : "";
+      return `<div class="selected-file-row">
+        <span class="selected-file-name" title="${escapeHtml(item.file.name)}"><strong>${escapeHtml(item.file.name)}</strong></span>
+        <div class="selected-file-meta">
+          <span class="muted">${sizeMb} MB</span>
+          <span class="badge ${badgeClass}">${escapeHtml(item.message)}</span>
+          ${removeBtn}
+        </div>
+      </div>`;
+    })
+    .join("");
+}
+
 function renderQueue() {
+  renderSelectedFiles();
   const section = el("queue-section");
   const list = el("queue-list");
   if (!queueItems.length) {
@@ -260,10 +301,7 @@ function renderQueue() {
 
   list.innerHTML = queueItems
     .map((item) => {
-      let badgeClass = "badge-wait";
-      if (item.status === "running") badgeClass = "badge-run";
-      else if (item.status === "success") badgeClass = "badge-ok";
-      else if (item.status === "error") badgeClass = "badge-err";
+      const badgeClass = getItemBadgeClass(item.status);
 
       let detailHtml = "";
       if (item.result) {
