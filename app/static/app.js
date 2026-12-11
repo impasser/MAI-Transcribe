@@ -161,18 +161,22 @@ async function loadSession() {
   const res = await fetch("/api/me");
   if (!res.ok) {
     el("landing-view").classList.remove("hidden");
-    el("top-brand").classList.remove("hidden");
+    el("top-brand-title").textContent = "語音轉文字平台";
+    el("user-greeting").classList.add("hidden");
     el("open-login-btn").classList.remove("hidden");
+    el("logout-btn").classList.add("hidden");
     el("app-view").classList.add("hidden");
     return false;
   }
   const data = await res.json();
   closeLoginModal();
   el("landing-view").classList.add("hidden");
-  el("top-brand").classList.add("hidden");
-  el("open-login-btn").classList.add("hidden");
-  el("app-view").classList.remove("hidden");
+  el("top-brand-title").textContent = "語音轉文字工作台";
   el("user-greeting").textContent = `歡迎，${data.display_name || data.username}`;
+  el("user-greeting").classList.remove("hidden");
+  el("open-login-btn").classList.add("hidden");
+  el("logout-btn").classList.remove("hidden");
+  el("app-view").classList.remove("hidden");
   updateQuotaUI(data.quota);
   await loadHistory();
   return true;

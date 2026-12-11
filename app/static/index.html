@@ -9,10 +9,17 @@
 <body>
   <div class="top-bar-wrap">
     <div class="top-bar">
-      <div id="top-brand" class="brand" style="font-size:1.05rem;">語音轉文字平台 <span class="brand-note">僅用於處理非機密內容</span></div>
+      <div id="top-brand">
+        <div class="brand" style="font-size:1.05rem;">
+          <span id="top-brand-title">語音轉文字平台</span>
+          <span class="brand-note">僅用於處理非機密內容</span>
+        </div>
+        <div class="muted hidden" id="user-greeting" style="font-size:0.82rem;"></div>
+      </div>
       <div class="top-actions">
         <button id="theme-toggle-btn" class="btn btn-secondary btn-sm theme-toggle" type="button">🌙 深色風格</button>
         <button id="open-login-btn" class="btn btn-sm" type="button">登入</button>
+        <button id="logout-btn" class="btn btn-secondary btn-sm hidden" type="button">登出</button>
       </div>
     </div>
   </div>
@@ -182,13 +189,6 @@
   </div>
 
   <div id="app-view" class="container hidden">
-    <div class="header-bar">
-      <div>
-        <div class="brand">語音轉文字工作台 <span class="brand-note">僅用於處理非機密內容</span></div>
-        <div class="muted" id="user-greeting"></div>
-      </div>
-      <button class="btn btn-secondary btn-sm" id="logout-btn" type="button">登出</button>
-    </div>
 
     <div class="card">
       <div class="header-bar" style="margin-bottom: 6px;">
