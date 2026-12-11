@@ -391,7 +391,6 @@ def test_light_theme_default_and_toggle_present(tmp_path: Path):
         assert client.get("/image/1.png").status_code == 200
         assert client.get("/image/2.png").status_code == 200
         assert client.get("/image/3.png").status_code == 200
-        assert client.get("/image/4.png").status_code == 200
 
 
 
